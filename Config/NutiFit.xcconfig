@@ -1,0 +1,24 @@
+// NutiFit build configuration
+// ---------------------------------------------------------------------------
+// The ONLY values you need to change before building on a device.
+// See README.md → "Step 2: Configure signing and iCloud".
+//
+// NUTIFIT_BUNDLE_ID must be unique to you (a reverse-DNS name you control,
+// e.g. com.yourlastname.nutifit). The two iCloud containers are derived from it:
+//   iCloud.<bundle id>          → backup of private data (diaries, profiles…)
+//   iCloud.<bundle id>.library  → shared recipe library (CKShare)
+NUTIFIT_BUNDLE_ID = com.yourname.nutifit
+PRODUCT_BUNDLE_IDENTIFIER = $(NUTIFIT_BUNDLE_ID)
+
+// iCloud requires a paid Apple Developer Program membership. To build without
+// iCloud (e.g. with a free "Personal Team"), set:
+//   NUTIFIT_CLOUDKIT_ENABLED = NO
+//   CODE_SIGN_ENTITLEMENTS = Config/NutiFit-LocalOnly.entitlements
+NUTIFIT_CLOUDKIT_ENABLED = YES
+CODE_SIGN_ENTITLEMENTS = Config/NutiFit.entitlements
+
+NUTIFIT_PRIVATE_CONTAINER = iCloud.$(NUTIFIT_BUNDLE_ID)
+NUTIFIT_LIBRARY_CONTAINER = iCloud.$(NUTIFIT_BUNDLE_ID).library
+
+MARKETING_VERSION = 1.0
+CURRENT_PROJECT_VERSION = 1

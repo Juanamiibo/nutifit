@@ -1,0 +1,6 @@
+// Unit test bundle: same bundle id prefix as the app, no entitlements.
+#include "NutiFit.xcconfig"
+
+PRODUCT_BUNDLE_IDENTIFIER = $(NUTIFIT_BUNDLE_ID).tests
+CODE_SIGN_ENTITLEMENTS =
+IPHONEOS_DEPLOYMENT_TARGET = 18.0

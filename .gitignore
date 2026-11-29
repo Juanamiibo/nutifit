@@ -1,0 +1,15 @@
+# Xcode
+xcuserdata/
+*.xcuserstate
+DerivedData/
+*.xcworkspace/xcuserdata/
+
+# Swift Package Manager
+.build/
+.swiftpm/
+Packages/NutiFitCore/.build/
+Packages/NutiFitCore/.swiftpm/
+
+# macOS / Windows
+.DS_Store
+Thumbs.db
