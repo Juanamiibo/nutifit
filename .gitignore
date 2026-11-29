@@ -17,3 +17,6 @@ Thumbs.db
 # Windows SwiftPM writes the resource bundle into the package root
 Packages/NutiFitCore/FoodCatalog.json
 Packages/NutiFitCore/Info.plist
+
+# Downloaded build artifacts
+dist/

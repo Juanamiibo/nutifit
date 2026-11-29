@@ -20,8 +20,8 @@ Aplicación iOS (iPhone, iOS 18+) para gestionar recetas, comidas diarias y obje
 | Parte | Estado |
 |---|---|
 | `Packages/NutiFitCore`: motor nutricional, unidades, catálogo, importadores, duplicados, **sincronización (fusión con vectores de versión)**, filtros, notificaciones | **Compilado y probado en Windows: 110 pruebas, 0 fallos** (Swift 6.4.3) |
-| App iOS (`NutiFit/`) | **Escrita y revisada, sin compilar todavía.** La primera ejecución de GitHub Actions la compilará; si hay errores, aparecerán en el registro y se corrigen. |
-| Pruebas de la app (`NutiFitTests/`, 34 pruebas: separación de perfiles, sincronización con archivos reales entre dos "iPhone" simulados, copia de seguridad, importación PDF/DOCX/TXT) | **Escritas, sin ejecutar**: se ejecutan en GitHub Actions |
+| App iOS (`NutiFit/`) | **Compila sin errores** (Xcode 26.2 en GitHub Actions) y genera `NutiFit.ipa` |
+| Pruebas de la app (`NutiFitTests/`, 34 pruebas: separación de perfiles, sincronización con archivos reales entre dos "iPhone" simulados, copia de seguridad, importación PDF/DOCX/TXT) | **34 superadas, 0 fallos** en el simulador iOS (GitHub Actions) |
 | Sincronización real entre dos iPhone por iCloud Drive | **Sin probar**: plan manual en [docs/PRUEBAS.md](docs/PRUEBAS.md) |
 
 > El catálogo nutricional ([FoodCatalog.json](Packages/NutiFitCore/Sources/NutiFitCore/Resources/FoodCatalog.json)) contiene ~70 alimentos con valores de USDA FoodData Central (SR Legacy) transcritos y redondeados; cada uno incluye su descripción USDA para poder contrastarlo.

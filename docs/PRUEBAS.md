@@ -5,7 +5,7 @@
 | Conjunto | Pruebas | Estado | Dónde se ejecuta |
 |---|---|---|---|
 | `NutiFitCoreTests` (paquete) | 110 | **Ejecutadas: 110 superadas, 0 fallos** (Swift 6.4.3, Windows x86_64) | `swift test` en Windows/macOS/Linux, y en GitHub Actions |
-| `NutiFitTests` (app) | 34 | **Escritas, aún no ejecutadas**: se ejecutan en el simulador iOS de GitHub Actions | GitHub Actions (`.github/workflows/ios.yml`) |
+| `NutiFitTests` (app) | 34 | **Ejecutadas: 34 superadas, 0 fallos** (simulador iOS 26.2, Xcode 26.2) | GitHub Actions (`.github/workflows/ios.yml`) |
 | Sincronización entre dos iPhone reales | Plan manual (abajo) | **No ejecutado** | Dos iPhone con iCloud Drive |
 
 Durante el desarrollo, las pruebas del núcleo encontraron y permitieron corregir errores reales: una expresión regular no válida en ICU que vaciaba el texto de las páginas web, un paso de receta ("cocinar 2 minutos") que se leía como tiempo de preparación y un nombre de sitio mal asignado.
