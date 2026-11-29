@@ -13,3 +13,7 @@ Packages/NutiFitCore/.swiftpm/
 # macOS / Windows
 .DS_Store
 Thumbs.db
+
+# Windows SwiftPM writes the resource bundle into the package root
+Packages/NutiFitCore/FoodCatalog.json
+Packages/NutiFitCore/Info.plist
