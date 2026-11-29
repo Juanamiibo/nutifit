@@ -35,7 +35,10 @@ final class RecipeRepositoryTests: XCTestCase {
         XCTAssertEqual(sync.changeCount, 1)
         XCTAssertEqual(recipe.vector, VersionVector(["test-device": 1]))
         // 2 × 118 g banana (89 kcal/100 g) + 2 × 50 g egg (143 kcal/100 g), over 2 servings.
-        XCTAssertEqual(recipe.kcalPerServing ?? 0, (2 * 118 * 0.89 + 2 * 50 * 1.43) / 2, accuracy: 1e-9)
+        let bananaKcal: Double = 2 * 118 * 0.89
+        let eggKcal: Double = 2 * 50 * 1.43
+        let expectedPerServing: Double = (bananaKcal + eggKcal) / 2
+        XCTAssertEqual(recipe.kcalPerServing ?? 0, expectedPerServing, accuracy: 1e-9)
         XCTAssertEqual(recipe.status, .estimated, "Piece weights are typical, so the result is estimated")
         XCTAssertTrue(recipe.categories.contains(.breakfasts))
     }
