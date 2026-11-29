@@ -1,31 +1,30 @@
 import Foundation
 import SwiftData
 
-/// What the recipe repository needs from the sync layer. Lets tests run without CloudKit.
+/// What the recipe repository needs from the sync layer. Lets tests run without a shared folder.
 @MainActor
 protocol LibrarySyncing: AnyObject {
-    /// Zone where newly created recipes are placed.
-    var activeLocation: LibraryLocation { get }
-    func recipeSaved(id: UUID, location: LibraryLocation)
-    func recipeDeleted(id: UUID, location: LibraryLocation)
+    /// The library changed on this iPhone; sync it to the shared folder soon.
+    func libraryChanged()
 }
 
-/// Sync stub used when iCloud is unavailable and in tests. Records calls.
+/// Sync stub for tests and previews. Counts change notifications.
 @MainActor
 final class LocalOnlyLibrarySync: LibrarySyncing {
-    var activeLocation: LibraryLocation = .own
-    private(set) var saved: [UUID] = []
-    private(set) var deleted: [UUID] = []
-    func recipeSaved(id: UUID, location: LibraryLocation) { saved.append(id) }
-    func recipeDeleted(id: UUID, location: LibraryLocation) { deleted.append(id) }
+    private(set) var changeCount = 0
+    func libraryChanged() { changeCount += 1 }
 }
 
 // MARK: - Recipes
 
+/// The only code that writes recipes. Every save produces a new version
+/// (version vector incremented for this iPhone); every deletion leaves a tombstone,
+/// so changes can be merged with the other iPhone through the shared folder.
 @MainActor
 struct RecipeRepository {
     let context: ModelContext
     let sync: LibrarySyncing
+    var deviceID: String = AppConfiguration.installationID
 
     func allRecipes() throws -> [Recipe] {
         try context.fetch(FetchDescriptor<Recipe>(sortBy: [SortDescriptor(\.title)]))
@@ -37,39 +36,36 @@ struct RecipeRepository {
         return try? context.fetch(descriptor).first
     }
 
-    /// Creates a recipe in the active library zone. Validation errors are thrown.
+    /// Creates a recipe in the (shared) library. Validation errors are thrown.
     @discardableResult
     func create(_ content: RecipeContent) throws -> Recipe {
         try validate(content)
-        let recipe = Recipe(content: content, modifiedBy: AppConfiguration.installationID)
-        let location = sync.activeLocation
-        recipe.zoneName = location.zoneName
-        recipe.zoneOwnerName = location.ownerName
-        recipe.needsUpload = true
+        let version = RecipeVersion.edit(of: nil, id: UUID(), content: content, at: Date(), device: deviceID)
+        let recipe = Recipe(version: version)
         context.insert(recipe)
         try context.save()
-        sync.recipeSaved(id: recipe.id, location: location)
+        sync.libraryChanged()
         return recipe
     }
 
     func update(_ recipe: Recipe, with content: RecipeContent) throws {
         try validate(content)
-        recipe.apply(content, modifiedAt: Date(), modifiedBy: AppConfiguration.installationID)
-        recipe.needsUpload = true
+        recipe.apply(RecipeVersion.edit(of: recipe.version, id: recipe.id, content: content, at: Date(), device: deviceID))
         try context.save()
-        sync.recipeSaved(id: recipe.id, location: location(of: recipe))
+        sync.libraryChanged()
     }
 
-    /// Deletes the recipe for everyone with access to the library (after UI confirmation),
-    /// and removes the local favorites that pointed to it.
+    /// Deletes the recipe on both iPhones (after UI confirmation) and removes the
+    /// local favorites that pointed to it. Diary entries keep their own snapshot.
     func delete(_ recipe: Recipe) throws {
         let id = recipe.id
-        let location = location(of: recipe)
+        let deletion = RecipeVersion.edit(of: recipe.version, id: id, content: nil, at: Date(), device: deviceID)
         let favorites = try context.fetch(FetchDescriptor<FavoriteRecipe>(predicate: #Predicate { $0.recipeID == id }))
         for favorite in favorites { context.delete(favorite) }
         context.delete(recipe)
+        context.insert(RecipeTombstone(version: deletion))
         try context.save()
-        sync.recipeDeleted(id: id, location: location)
+        sync.libraryChanged()
     }
 
     func duplicateCandidates(for content: RecipeContent, excluding id: UUID? = nil) -> [DuplicateCandidate] {
@@ -98,11 +94,6 @@ struct RecipeRepository {
             for favorite in existing { context.delete(favorite) }
         }
         try context.save()
-    }
-
-    private func location(of recipe: Recipe) -> LibraryLocation {
-        LibraryLocation(zoneName: recipe.zoneName ?? LibraryLocation.defaultZoneName,
-                        ownerName: recipe.zoneOwnerName ?? LibraryLocation.currentUserOwnerName)
     }
 
     private func validate(_ content: RecipeContent) throws {
@@ -261,8 +252,7 @@ struct ProfileRepository {
     /// custom meals, creators). Recipes in the shared library are not affected.
     func delete(_ profile: Profile) throws {
         let id = profile.id
-        // Objects are deleted one by one (not with a batch delete) so the deletions are
-        // also mirrored to the iCloud private database.
+        // Objects are deleted one by one so SwiftData tracks every deletion.
         try deleteAll(FetchDescriptor<DiaryEntry>(predicate: #Predicate<DiaryEntry> { $0.profileID == id }))
         try deleteAll(FetchDescriptor<WaterEntry>(predicate: #Predicate<WaterEntry> { $0.profileID == id }))
         try deleteAll(FetchDescriptor<FavoriteRecipe>(predicate: #Predicate<FavoriteRecipe> { $0.profileID == id }))

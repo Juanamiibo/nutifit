@@ -23,7 +23,7 @@ struct RecipeEditorView: View {
 
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
-    @Environment(LibrarySyncService.self) private var sync
+    @Environment(SharedLibraryService.self) private var sync
     @Environment(ErrorCenter.self) private var errors
     @State private var content: RecipeContent
     @State private var original: RecipeContent

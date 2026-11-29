@@ -4,22 +4,21 @@
 
 | Conjunto | Pruebas | Estado | Dónde se ejecuta |
 |---|---|---|---|
-| `NutiFitCoreTests` (paquete) | 98 | **Ejecutadas: 98 superadas, 0 fallos** (Swift 6.4.3, Windows x86_64) | `swift test` en cualquier plataforma, o ⌘U en Xcode |
-| `NutiFitTests` (app) | 25 | **Escritas, no ejecutadas** (requieren Xcode y simulador iOS) | ⌘U en Xcode |
-| Sincronización entre dispositivos | Plan manual (abajo) | **No ejecutado** | Dos iPhone, dos Apple ID, cuenta de desarrollador de pago |
+| `NutiFitCoreTests` (paquete) | 110 | **Ejecutadas: 110 superadas, 0 fallos** (Swift 6.4.3, Windows x86_64) | `swift test` en Windows/macOS/Linux, y en GitHub Actions |
+| `NutiFitTests` (app) | 34 | **Escritas, aún no ejecutadas**: se ejecutan en el simulador iOS de GitHub Actions | GitHub Actions (`.github/workflows/ios.yml`) |
+| Sincronización entre dos iPhone reales | Plan manual (abajo) | **No ejecutado** | Dos iPhone con iCloud Drive |
 
 Durante el desarrollo, las pruebas del núcleo encontraron y permitieron corregir errores reales: una expresión regular no válida en ICU que vaciaba el texto de las páginas web, un paso de receta ("cocinar 2 minutos") que se leía como tiempo de preparación y un nombre de sitio mal asignado.
 
 ## Cómo ejecutarlas
 
-```bash
-# Núcleo, sin Xcode
-cd Packages/NutiFitCore
+```powershell
+# Núcleo, en este PC
+cd Packages\NutiFitCore
 swift test
-
-# Todo, en el Mac
-xcodebuild test -project NutiFit.xcodeproj -scheme NutiFit -destination 'platform=iOS Simulator,name=iPhone 16'
 ```
+
+Todo lo demás (pruebas de la app en el simulador y compilación del IPA) se ejecuta automáticamente en GitHub Actions con cada `git push`. Los resultados están en la pestaña *Actions* y en el artefacto `build-logs`.
 
 ## 13.1 Cálculo nutricional (`NutritionEngineTests`, `FoodCatalogTests`)
 
@@ -38,27 +37,30 @@ xcodebuild test -project NutiFit.xcodeproj -scheme NutiFit -destination 'platfor
 | Diario y comidas personalizadas | `testRecipePortionByServingsAndByWeight`, `testCustomMealTotalsAndStatus` |
 | Catálogo | `testBundledCatalogLoadsAndIsValid` (ids únicos, valores válidos, coherencia energía/macros), `testSpanishAndPluralMatching`, `testUnambiguousExactMatch`, `testDescriptorsAreIgnored` |
 
-## 13.2 Sincronización iCloud
 
-Automatizado (sin cuenta de iCloud):
+## 13.2 Sincronización
 
-- `RecipeConflictResolverTests`: gana la edición más reciente y la otra se conserva como copia; empate determinista en ambos iPhone; contenido idéntico no es conflicto; el registro se codifica sin pérdidas.
-- `RecipeRecordMappingTests` (app): *system fields* de `CKRecord`, lectura del campo cifrado `payload`, mapeo de zonas propias y compartidas.
-- `RecipeRepositoryTests` (app): crear/editar/borrar encola los cambios de sincronización correctos.
+Automatizado:
 
-**Requiere dos Apple ID, cuenta de desarrollador de pago, contenedores configurados y dos dispositivos (o un dispositivo y un simulador con otra cuenta).** Plan manual:
+- `SharedFolderSyncTests` (núcleo, Windows): dos iPhone simulados con una carpeta compartida. Cubre receta añadida en uno y vista en el otro, añadida desde el segundo iPhone, ediciones sucesivas (decide la causalidad, no el reloj), **ediciones concurrentes** (gana la más reciente, se crea una sola copia "conflicted copy" idéntica en los dos y ambos acaban en el mismo estado), borrado, edición contra borrado (gana la edición), reinstalación, cambios sin conexión, vectores de versión, nombres de archivo de iCloud y formato futuro rechazado.
+- `RecipeConflictResolverTests` (núcleo): reglas de quién gana.
+- `SharedLibrarySyncTests` (app, simulador): el **motor real con archivos reales**. Dos almacenes SwiftData y dos ids de instalación comparten una carpeta en disco. Cubre la estructura de la carpeta, alta, edición, borrado, conflicto concurrente, idempotencia, archivo corrupto ignorado y que **ningún dato del diario llega a la carpeta**.
+- `RecipeRepositoryTests` (app): cada edición incrementa la versión y cada borrado deja una lápida.
+- `PrivateBackupTests` (app): copia y restauración completas en un iPhone vacío, separación de perfiles tras restaurar, restaurar dos veces no duplica, la copia no contiene recetas, las carpetas deben ser distintas.
+
+**Requiere dos iPhone con iCloud Drive** (lo que iCloud Drive hace entre dispositivos no se puede automatizar). Plan manual:
 
 | # | Prueba | Pasos | Resultado esperado |
 |---|---|---|---|
-| S1 | Compartir | Propietario: *Share Recipe Library…* → invitar. Participante: abrir enlace. | Participante ve todas las recetas del propietario; estado *Shared by …*. |
-| S2 | Añadir desde el segundo iPhone | Participante crea una receta. | Aparece en el propietario en segundos (o tras *Sync Now*). |
-| S3 | Modificar receta compartida | Propietario cambia raciones de una receta. | El participante ve los valores nuevos por ración. |
-| S4 | Conflicto | Ambos en modo avión; editan el título de la misma receta de forma distinta; reconectan. | Ambos acaban con la versión editada más tarde y una receta "… (conflicted copy)" con la otra. |
-| S5 | Eliminar receta compartida | Participante borra (confirma). | Desaparece en los dos; los registros del diario que la usaban se conservan. |
-| S6 | Sin conexión | Modo avión: crear receta, registrar comida, agua. Reconectar. | Todo funciona offline; la receta llega al otro iPhone al reconectar. |
-| S7 | Reinstalar | Borrar la app del participante y reinstalar. | Perfil, diario e historial vuelven (copia de seguridad activada); la biblioteca compartida se reconecta sola. |
-| S8 | Privacidad | Registrar comidas en ambos. | Ningún iPhone muestra el diario del otro; en CloudKit Console el contenedor `.library` solo contiene registros `Recipe`. |
-| S9 | Abandonar | Participante: *Leave Shared Library*. | Las recetas compartidas desaparecen de su iPhone; el propietario las conserva. |
+| S1 | Conectar | Los dos iPhone eligen la carpeta compartida. | *Shared Library: Up to date* e *iPhones using it: 2*; las recetas de cada uno aparecen en el otro. |
+| S2 | Añadir desde el segundo iPhone | El padre crea una receta. | Aparece en el otro iPhone en segundos o minutos (o tras *Sync Now*). |
+| S3 | Modificar | Uno cambia las raciones de una receta. | El otro ve los nuevos valores por ración. |
+| S4 | Conflicto | Ambos en modo avión; editan el título de la misma receta de forma distinta; reconectan. | Ambos acaban con la edición más reciente y una única receta "… (conflicted copy)". |
+| S5 | Eliminar | Uno borra una receta (con confirmación). | Desaparece en los dos; los registros del diario que la usaban se conservan. |
+| S6 | Sin conexión | Modo avión: crear receta, registrar comida y agua. Reconectar. | Todo funciona sin conexión; la receta llega al otro al reconectar. |
+| S7 | Reinstalar | Borrar NutiFit, reinstalar con AltStore, conectar la carpeta y restaurar la copia. | Vuelven las recetas, los perfiles, el diario y el historial. |
+| S8 | Privacidad | Registrar comidas en ambos y revisar la carpeta compartida en la app Archivos. | Solo hay `NutiFit Library.json` y `devices/…/*.json` de recetas; ningún iPhone muestra el diario del otro. |
+| S9 | Carpeta de copia incorrecta | Elegir la carpeta compartida como carpeta de copia. | NutiFit lo rechaza con un aviso. |
 
 ## 13.3 Importación
 

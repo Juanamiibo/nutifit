@@ -3,10 +3,9 @@ import SwiftData
 
 // MARK: - Library store
 //
-// Everything in this file lives in the LIBRARY store (`Library.store`), which is
-// local-only for SwiftData (`cloudKitDatabase: .none`). Recipes are synchronised by
-// `LibrarySyncEngine` (CKSyncEngine) into a dedicated record zone that can be shared
-// with another Apple ID through a zone-wide CKShare.
+// Everything in this file lives in the LIBRARY store (`Library.store`). Recipes are
+// synchronised by `SharedLibrarySyncEngine` with a shared iCloud Drive folder. Each
+// recipe carries a version vector so the two iPhones can merge edits safely.
 
 @Model
 final class Recipe {
@@ -15,11 +14,13 @@ final class Recipe {
     /// JSON-encoded `RecipeContent` — the single source of truth for the recipe.
     var contentData: Data = Data()
     var createdAt: Date = Date()
-    /// Time of the last user edit (used for conflict resolution).
+    /// Time of the last edit (from whichever iPhone made it).
     var modifiedAt: Date = Date()
     var lastModifiedBy: String = ""
+    /// JSON-encoded `VersionVector`.
+    var vectorData: Data = Data()
 
-    // Denormalised values for fast lists and filters (recomputed on every save).
+    // Denormalised values for fast lists and filters (recomputed on every change).
     var kcalPerServing: Double?
     var proteinPerServing: Double?
     var carbsPerServing: Double?
@@ -34,31 +35,34 @@ final class Recipe {
     var ingredientNames: [String] = []
     var searchText: String = ""
 
-    // CloudKit sync metadata.
-    /// Record zone holding the recipe. `nil` until first assigned.
-    var zoneName: String?
-    /// `CKCurrentUserDefaultName` for the user's own zone, the owner's record name for a shared zone.
-    var zoneOwnerName: String?
-    /// Archived CKRecord system fields (record change tag) from the last successful sync.
-    var systemFieldsData: Data?
-    var needsUpload: Bool = false
-
-    init(id: UUID = UUID(), content: RecipeContent, modifiedAt: Date = Date(), modifiedBy: String) {
-        self.id = id
+    init(version: RecipeVersion) {
+        self.id = version.id
         self.createdAt = Date()
-        apply(content, modifiedAt: modifiedAt, modifiedBy: modifiedBy)
+        apply(version)
     }
 
     var content: RecipeContent {
         (try? CoreJSON.decode(RecipeContent.self, from: contentData)) ?? RecipeContent(title: title)
     }
 
-    /// Replaces the content and refreshes every cached column.
-    func apply(_ content: RecipeContent, modifiedAt: Date, modifiedBy: String) {
+    var vector: VersionVector {
+        (try? CoreJSON.decode(VersionVector.self, from: vectorData)) ?? VersionVector()
+    }
+
+    /// The recipe as a library version (what is written to the shared folder).
+    var version: RecipeVersion {
+        RecipeVersion(id: id, content: content, vector: vector, modifiedAt: modifiedAt, modifiedBy: lastModifiedBy)
+    }
+
+    /// Replaces content and version metadata, refreshing every cached column.
+    /// `version.content` must not be nil (deletions are tombstones).
+    func apply(_ version: RecipeVersion) {
+        let content = version.content ?? RecipeContent(title: title)
         contentData = (try? CoreJSON.encode(content)) ?? Data()
+        vectorData = (try? CoreJSON.encode(version.vector)) ?? Data()
         title = content.title
-        self.modifiedAt = modifiedAt
-        lastModifiedBy = modifiedBy
+        modifiedAt = version.modifiedAt
+        lastModifiedBy = version.modifiedBy
 
         let nutrition = NutritionEngine.effective(content)
         kcalPerServing = nutrition.perServing?.energyKcal
@@ -93,11 +97,21 @@ final class Recipe {
     var fingerprint: RecipeFingerprint {
         RecipeFingerprint(id: id, title: title, ingredientNames: ingredientNames, sourceURL: content.source.url)
     }
+}
 
-    var isInSharedZone: Bool {
-        guard let zoneOwnerName else { return false }
-        return zoneOwnerName != LibraryLocation.currentUserOwnerName
+/// Remembers that a recipe was deleted (and which version was deleted), so the
+/// deletion reaches the other iPhone and an older copy can't bring it back.
+@Model
+final class RecipeTombstone {
+    var recipeID: UUID = UUID()
+    var versionData: Data = Data()
+
+    init(version: RecipeVersion) {
+        self.recipeID = version.id
+        self.versionData = (try? CoreJSON.encode(version)) ?? Data()
     }
+
+    var version: RecipeVersion? { try? CoreJSON.decode(RecipeVersion.self, from: versionData) }
 }
 
 /// Local cache of foods fetched from Open Food Facts (re-fetchable, never synced).
@@ -123,19 +137,4 @@ final class CachedFood {
     }
 
     var food: FoodItem? { try? CoreJSON.decode(FoodItem.self, from: foodData) }
-}
-
-/// Where new recipes are created: the user's own zone or a zone shared by someone else.
-struct LibraryLocation: Codable, Hashable {
-    /// Value of `CKCurrentUserDefaultName` ("__defaultOwner__"), duplicated here so
-    /// persistence does not import CloudKit.
-    static let currentUserOwnerName = "__defaultOwner__"
-    static let defaultZoneName = "RecipeLibrary"
-
-    var zoneName: String
-    var ownerName: String
-
-    static let own = LibraryLocation(zoneName: defaultZoneName, ownerName: currentUserOwnerName)
-
-    var isOwn: Bool { ownerName == Self.currentUserOwnerName }
 }

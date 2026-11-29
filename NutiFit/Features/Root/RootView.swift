@@ -13,8 +13,12 @@ struct RootView: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(ProfileSession.self) private var session
     @Environment(AppServices.self) private var services
+    @Environment(SharedLibraryService.self) private var library
+    @Environment(PrivateBackupService.self) private var backup
     @Query(sort: \Profile.createdAt) private var profiles: [Profile]
     @State private var tab: AppTab = .home
+    @State private var showingLibrarySetup = false
+    @AppStorage("library.setupPromptShown") private var librarySetupPromptShown = false
 
     var body: some View {
         Group {
@@ -38,9 +42,33 @@ struct RootView: View {
                     if session.activeProfileID != profile.id { session.activate(profile.id) }
                     services.refreshNotifications(profile: profile, context: context)
                 }
-                .onChange(of: scenePhase) { _, phase in
-                    if phase == .active || phase == .background {
+                .onChange(of: scenePhase, initial: true) { _, phase in
+                    switch phase {
+                    case .active:
                         services.refreshNotifications(profile: profile, context: context)
+                        library.startAutoSync()
+                        backup.backUpIfNeeded(context: context, maximumAge: 12 * 3600)
+                        if !library.isConnected && !librarySetupPromptShown {
+                            librarySetupPromptShown = true
+                            showingLibrarySetup = true
+                        }
+                    case .background:
+                        services.refreshNotifications(profile: profile, context: context)
+                        library.stopAutoSync()
+                        Task { await library.syncNow() }
+                        backup.backUpIfNeeded(context: context, maximumAge: 10 * 60)
+                    default:
+                        break
+                    }
+                }
+                .sheet(isPresented: $showingLibrarySetup) {
+                    NavigationStack {
+                        SharedLibraryView()
+                            .toolbar {
+                                ToolbarItem(placement: .confirmationAction) {
+                                    Button(library.isConnected ? "Done" : "Later") { showingLibrarySetup = false }
+                                }
+                            }
                     }
                 }
             } else {

@@ -1,6 +1,5 @@
 import Foundation
 import SwiftUI
-import CloudKit
 import Observation
 import os
 
@@ -13,8 +12,7 @@ enum AppError: LocalizedError, Equatable {
     case importRestricted(String)
     case importFailed(String)
     case notificationsDenied
-    case iCloudUnavailable(String)
-    case sync(String)
+    case sharedFolder(String)
     case storage(String)
 
     var title: String {
@@ -24,8 +22,7 @@ enum AppError: LocalizedError, Equatable {
         case .network: return "Connection Problem"
         case .importRestricted, .importFailed: return "Import Problem"
         case .notificationsDenied: return "Notifications Are Off"
-        case .iCloudUnavailable: return "iCloud Unavailable"
-        case .sync: return "Sync Problem"
+        case .sharedFolder: return "Folder Problem"
         case .storage: return "Couldn’t Save"
         }
     }
@@ -33,7 +30,7 @@ enum AppError: LocalizedError, Equatable {
     var errorDescription: String? {
         switch self {
         case .validation(let message), .network(let message), .importRestricted(let message),
-             .importFailed(let message), .iCloudUnavailable(let message), .sync(let message), .storage(let message):
+             .importFailed(let message), .sharedFolder(let message), .storage(let message):
             return message
         case .offline:
             return "This needs an internet connection. Everything stored on your iPhone keeps working; try again when you’re back online."
@@ -55,20 +52,19 @@ enum AppError: LocalizedError, Equatable {
                 return .network(urlError.localizedDescription)
             }
         }
-        if let ckError = error as? CKError {
-            switch ckError.code {
-            case .notAuthenticated:
-                return .iCloudUnavailable("Sign in to iCloud in the Settings app to sync and share recipes.")
-            case .networkUnavailable, .networkFailure:
-                return .offline
-            case .quotaExceeded:
-                return .sync("Your iCloud storage is full. Free up space to keep syncing.")
-            case .permissionFailure:
-                return .sync("You don’t have permission to change this shared library.")
-            case .participantMayNeedVerification:
-                return .sync("Open the invitation link again to confirm your iCloud account.")
+        if let folderError = error as? FolderAccess.FolderError {
+            return .sharedFolder(folderError.localizedDescription)
+        }
+        if let cocoa = error as? CocoaError {
+            switch cocoa.code {
+            case .fileReadNoPermission, .fileWriteNoPermission:
+                return .sharedFolder("NutiFit doesn’t have permission to use this folder. Choose it again in Profile.")
+            case .fileNoSuchFile, .fileReadNoSuchFile:
+                return .sharedFolder("The folder or file couldn’t be found. It may have been moved or unshared.")
+            case .fileWriteOutOfSpace:
+                return .storage("There isn’t enough space (on the iPhone or in iCloud Drive).")
             default:
-                return .sync(ckError.localizedDescription)
+                break
             }
         }
         if let extraction = error as? DocumentExtractionError {

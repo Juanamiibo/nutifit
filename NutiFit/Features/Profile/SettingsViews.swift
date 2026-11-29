@@ -1,6 +1,7 @@
 import SwiftUI
 import SwiftData
 import UserNotifications
+import UniformTypeIdentifiers
 
 // MARK: - Notifications
 
@@ -110,11 +111,16 @@ struct NotificationSettingsView: View {
     }
 }
 
-// MARK: - Sharing & sync
+// MARK: - Shared library
 
-struct LibrarySharingView: View {
-    @Environment(LibrarySyncService.self) private var sync
-    @State private var confirmLeave = false
+/// Connects the shared iCloud Drive folder and shows the sync status.
+struct SharedLibraryView: View {
+    @Environment(\.modelContext) private var context
+    @Environment(SharedLibraryService.self) private var library
+    @Environment(PrivateBackupService.self) private var backup
+    @Environment(ErrorCenter.self) private var errors
+    @State private var showingFolderPicker = false
+    @State private var confirmDisconnect = false
     @State private var isWorking = false
 
     var body: some View {
@@ -122,22 +128,29 @@ struct LibrarySharingView: View {
             Section {
                 Label {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(sync.phase.label)
-                        if let detail = sync.phase.detail {
-                            Text(detail).font(.caption).foregroundStyle(.secondary)
+                        Text(library.phase.label)
+                        if case .failed(let message) = library.phase {
+                            Text(message).font(.caption).foregroundStyle(.secondary)
                         }
-                        if let date = sync.lastSyncDate {
+                        if let date = library.lastSyncDate {
                             Text("Last synced \(date.formatted(.relative(presentation: .named)))").font(.caption).foregroundStyle(.secondary)
+                        }
+                        if let report = library.lastReport, report.pendingDownloads > 0 {
+                            Text("Waiting for iCloud Drive to download \(report.pendingDownloads) file(s).").font(.caption).foregroundStyle(.secondary)
                         }
                     }
                 } icon: {
-                    Image(systemName: sync.phase.systemImage)
+                    Image(systemName: library.phase.systemImage)
                 }
-                if sync.isAvailable {
+                if let folder = library.folderName {
+                    LabeledContent("Folder", value: folder)
+                    if let report = library.lastReport {
+                        LabeledContent("iPhones using it", value: "\(report.devicesSeen)")
+                    }
                     Button {
                         Task {
                             isWorking = true
-                            await sync.syncNow()
+                            await library.syncNow()
                             isWorking = false
                         }
                     } label: {
@@ -152,89 +165,133 @@ struct LibrarySharingView: View {
                 Text("Status")
             }
 
-            if let notice = sync.notice {
-                Section {
-                    Text(notice)
-                    Button("OK") { sync.dismissNotice() }
+            Section {
+                Button(library.isConnected ? "Choose Another Folder…" : "Choose Shared Folder…") { showingFolderPicker = true }
+                if library.isConnected {
+                    Button("Disconnect", role: .destructive) { confirmDisconnect = true }
                 }
+            } footer: {
+                Text("Both iPhones must choose the same folder. Recipes are copied there automatically; diaries, goals, water and favorites are never written to it.")
             }
 
-            if sync.isAvailable {
-                Section {
-                    switch sync.role {
-                    case .unknown:
-                        LabeledContent("Library", value: "Checking…")
-                    case .notShared:
-                        LabeledContent("Library", value: "Yours, not shared")
-                        Button {
-                            Task { await sync.presentSharingController() }
-                        } label: {
-                            Label("Share Recipe Library…", systemImage: "person.badge.plus")
-                        }
-                    case .owner(let participants):
-                        LabeledContent("Library", value: participants == 0 ? "Invitation sent" : "Shared with \(participants) \(participants == 1 ? "person" : "people")")
-                        Button {
-                            Task { await sync.presentSharingController() }
-                        } label: {
-                            Label("Manage Sharing…", systemImage: "person.2.badge.gearshape")
-                        }
-                    case .participant(let ownerName):
-                        LabeledContent("Library", value: "Shared by \(ownerName ?? "another person")")
-                        if sync.ownRecipesToMove > 0 {
-                            Button {
-                                Task { await sync.moveOwnRecipesToSharedLibrary() }
-                            } label: {
-                                Label("Add My \(sync.ownRecipesToMove) Recipes to the Shared Library", systemImage: "tray.and.arrow.up")
-                            }
-                        }
-                        Button("Leave Shared Library", role: .destructive) { confirmLeave = true }
-                    }
-                } header: {
-                    Text("Shared Recipe Library")
-                } footer: {
-                    Text("Sharing uses iCloud between two Apple IDs. Only recipes are shared — diaries, history, goals, preferences, water and favorites always stay private to each person.")
+            Section("How to set it up (free)") {
+                VStack(alignment: .leading, spacing: 8) {
+                    step(1, "On the first iPhone, open the Files app → iCloud Drive and create a folder, e.g. “NutiFit Recipes”.")
+                    step(2, "Touch and hold the folder → Share → choose “Collaborate”, set “Only invited people” and “Can make changes”, and send the invitation to the other person.")
+                    step(3, "The other person opens the invitation; the folder appears in their iCloud Drive.")
+                    step(4, "On each iPhone, tap “Choose Shared Folder…” above and select that folder.")
                 }
+                .font(.callout)
             }
         }
-        .navigationTitle("Recipe Sharing & Sync")
+        .navigationTitle("Shared Library")
         .navigationBarTitleDisplayMode(.inline)
-        .task { await sync.refreshRole() }
-        .refreshable { await sync.syncNow() }
-        .confirmationDialog("Leave the shared library?", isPresented: $confirmLeave, titleVisibility: .visible) {
-            Button("Leave", role: .destructive) { Task { await sync.leaveSharedLibrary() } }
+        .refreshable { await library.syncNow() }
+        .fileImporter(isPresented: $showingFolderPicker, allowedContentTypes: [.folder]) { result in
+            switch result {
+            case .success(let url):
+                Task {
+                    isWorking = true
+                    defer { isWorking = false }
+                    do {
+                        try await library.connect(to: url, backupFolder: backup.folderURL)
+                    } catch {
+                        errors.report(error, context: "Connect shared folder")
+                    }
+                }
+            case .failure(let error):
+                errors.report(error, context: "Folder picker")
+            }
+        }
+        .confirmationDialog("Disconnect the shared library?", isPresented: $confirmDisconnect, titleVisibility: .visible) {
+            Button("Disconnect", role: .destructive) { library.disconnect() }
         } message: {
-            Text("Its recipes will be removed from this iPhone. The owner keeps them, and can invite you again.")
+            Text("Recipes stay on this iPhone and in the folder, but changes will no longer reach the other iPhone.")
+        }
+    }
+
+    private func step(_ number: Int, _ text: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Text("\(number).").fontWeight(.semibold).monospacedDigit()
+            Text(text)
         }
     }
 }
 
+// MARK: - Backup
+
 struct BackupSettingsView: View {
-    @Environment(AppServices.self) private var services
-    @AppStorage(AppConfiguration.privateBackupKey) private var backupEnabled = true
+    @Environment(\.modelContext) private var context
+    @Environment(PrivateBackupService.self) private var backup
+    @Environment(SharedLibraryService.self) private var library
+    @Environment(ErrorCenter.self) private var errors
+    private enum PickerMode { case folder, restoreFile }
+    @State private var picker: PickerMode?
+    @State private var restoreMessage: String?
 
     var body: some View {
         Form {
             Section {
-                Toggle("Back up to my iCloud", isOn: $backupEnabled)
-                    .disabled(!services.configuration.cloudKitEnabled)
-                LabeledContent("Current state", value: stateText)
+                if let folder = backup.folderName {
+                    LabeledContent("Folder", value: folder)
+                    if let date = backup.lastBackupDate {
+                        LabeledContent("Last backup", value: date.formatted(date: .abbreviated, time: .shortened))
+                    }
+                    if let error = backup.lastError {
+                        Label(error, systemImage: "exclamationmark.triangle").font(.caption).foregroundStyle(.orange)
+                    }
+                    Button("Back Up Now") {
+                        errors.attempt("Back up") { try backup.backUpNow(context: context) }
+                    }
+                    Button("Choose Another Folder…") { picker = .folder }
+                } else {
+                    Label("Automatic backup is off. If this iPhone is lost or NutiFit is deleted, your diary can’t be recovered.", systemImage: "exclamationmark.shield")
+                        .foregroundStyle(.orange)
+                    Button("Choose Backup Folder…") { picker = .folder }
+                }
+            } header: {
+                Text("Automatic Backup")
             } footer: {
-                Text("Profiles, diaries, water, goals, favorites and custom meals are stored on this iPhone and, when this is on, in your own private iCloud database. They are never placed in the shared library and the other person can’t see them. Changes take effect the next time NutiFit starts.")
+                Text("Profiles, diary, water, goals, preferences, favorites and custom meals are saved as one file in a folder you choose — for example “iCloud Drive/NutiFit Backup”. Don’t share that folder: it is private. NutiFit updates the file automatically when you leave the app.")
             }
-            Section("When you change iPhone") {
-                Text("Sign in with the same Apple ID and install NutiFit: your private data and your recipe library are downloaded from iCloud automatically. If you joined someone else’s library, it reconnects too.")
-                    .font(.callout)
+
+            Section {
+                Button("Restore from Backup…") { picker = .restoreFile }
+                if let restoreMessage {
+                    Text(restoreMessage).font(.footnote).foregroundStyle(.secondary)
+                }
+            } header: {
+                Text("Restore")
+            } footer: {
+                Text("Use it after reinstalling NutiFit or on a new iPhone. Restoring only adds what is missing; nothing on this iPhone is overwritten or deleted. Recipes come back from the shared library.")
             }
         }
         .navigationTitle("Backup")
         .navigationBarTitleDisplayMode(.inline)
-    }
-
-    private var stateText: String {
-        switch services.storageMode {
-        case .iCloudBackup: return "Backing up to iCloud"
-        case .localOnly(let reason): return reason
-        case .inMemory: return "Temporary (testing)"
+        // A single importer: SwiftUI only honours one `.fileImporter` per view.
+        .fileImporter(
+            isPresented: Binding(get: { picker != nil }, set: { if !$0 { picker = nil } }),
+            allowedContentTypes: picker == .restoreFile ? [UTType.json] : [UTType.folder]
+        ) { result in
+            let mode = picker
+            picker = nil
+            switch result {
+            case .success(let url):
+                if mode == .restoreFile {
+                    errors.attempt("Restore backup") {
+                        let summary = try backup.restore(from: url, context: context)
+                        restoreMessage = summary.total == 0
+                            ? "Nothing to restore: everything in the backup is already on this iPhone."
+                            : "Restored \(summary.profiles) profile(s), \(summary.diaryEntries) diary entries, \(summary.waterEntries) water entries and \(summary.otherItems) other items."
+                    }
+                } else {
+                    errors.attempt("Backup folder") {
+                        try backup.setFolder(url, libraryFolder: library.folderURL, context: context)
+                    }
+                }
+            case .failure(let error):
+                errors.report(error, context: "File picker")
+            }
         }
     }
 }
@@ -245,19 +302,19 @@ struct PrivacyView: View {
     var body: some View {
         List {
             Section("What stays private") {
-                Text("Your diary, history, water log, goals and targets, food preferences, favorites, custom meals and notification settings. They are stored per profile and are only backed up to your own iCloud account.")
+                Text("Your diary, history, water log, goals and targets, food preferences, favorites, custom meals and notification settings. They are stored per profile on this iPhone and copied only to the backup folder you choose.")
             }
             Section("What is shared") {
-                Text("Only the recipe library, and only with people you invite through iCloud sharing. Recipe data is end-to-end encrypted in iCloud.")
+                Text("Only recipes, as files in the shared folder you choose. The folder is shared through iCloud Drive with the people you invite in the Files app.")
             }
             Section("Internet access") {
-                Text("NutiFit connects to the internet only to sync with iCloud, to search Open Food Facts when you ask it to, and to read a recipe link you paste. It has no account system, ads or analytics.")
+                Text("NutiFit connects to the internet only to search Open Food Facts when you ask it to and to read a recipe link you paste. Folder syncing is done by iCloud Drive. There are no accounts, ads or analytics.")
             }
             Section("Nutrition data") {
                 Text("Values come from the bundled catalog (USDA FoodData Central), Open Food Facts, or what you enter. NutiFit doesn’t give medical or dietary advice and doesn’t calculate targets.")
             }
             Section("Deleting data") {
-                Text("Deleting a profile removes its personal data from this iPhone and from your iCloud backup. Deleting a recipe from a shared library removes it for everyone.")
+                Text("Deleting a profile removes its personal data from this iPhone; the next backup no longer contains it. Deleting a recipe removes it from both iPhones.")
             }
         }
         .navigationTitle("Privacy")
@@ -274,6 +331,9 @@ struct AboutView: View {
                 LabeledContent("Version", value: services.configuration.appVersion)
                 LabeledContent("Build", value: services.configuration.buildNumber)
                 LabeledContent("Food catalog", value: "\(FoodCatalog.bundled.foods.count) foods, v\(FoodCatalog.bundled.version)")
+            }
+            if let warning = services.storageWarning {
+                Section { Label(warning, systemImage: "exclamationmark.triangle").foregroundStyle(.orange) }
             }
             Section("Data sources") {
                 Text("Food catalog values: USDA FoodData Central, SR Legacy (public domain).")

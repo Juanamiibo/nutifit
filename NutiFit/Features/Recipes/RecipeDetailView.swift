@@ -7,7 +7,7 @@ struct RecipeDetailView: View {
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
-    @Environment(LibrarySyncService.self) private var sync
+    @Environment(SharedLibraryService.self) private var sync
     @Environment(ErrorCenter.self) private var errors
     @Query private var matches: [Recipe]
     @Query private var favorites: [FavoriteRecipe]
@@ -149,9 +149,6 @@ struct RecipeDetailView: View {
                     Button { openURL(url) } label: {
                         Label("Open Original", systemImage: "safari")
                     }
-                }
-                if recipe.isInSharedZone {
-                    Label("In a library shared with you", systemImage: "person.2.fill").foregroundStyle(.secondary)
                 }
             }
         }

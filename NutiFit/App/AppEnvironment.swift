@@ -10,12 +10,13 @@ final class AppServices {
     let importer = RecipeImportService()
     let notifications = NotificationScheduler()
     let connectivity = ConnectivityMonitor()
-    let storageMode: PrivateStorageMode
     let configuration: AppConfiguration
+    /// Set when the stores could not be opened (shown in Profile → About).
+    let storageWarning: String?
 
-    init(storageMode: PrivateStorageMode, configuration: AppConfiguration) {
-        self.storageMode = storageMode
+    init(configuration: AppConfiguration, storageWarning: String?) {
         self.configuration = configuration
+        self.storageWarning = storageWarning
     }
 
     /// Re-plans local notifications for the active profile (today's summary uses current totals).
@@ -25,7 +26,7 @@ final class AppServices {
     }
 }
 
-/// The composition root: builds storage, sync and services exactly once.
+/// The composition root: builds storage, sync, backup and services exactly once.
 @MainActor
 final class AppEnvironment {
     static let shared = AppEnvironment()
@@ -34,22 +35,21 @@ final class AppEnvironment {
     let container: ModelContainer
     let session: ProfileSession
     let errors: ErrorCenter
-    let sync: LibrarySyncService
+    let library: SharedLibraryService
+    let backup: PrivateBackupService
     let services: AppServices
 
     private init() {
         let configuration = AppConfiguration.load()
         let storage = ModelContainerFactory.make(configuration: configuration)
         let errors = ErrorCenter()
-        let sync = LibrarySyncService(modelContainer: storage.container, configuration: configuration, errors: errors)
         self.configuration = configuration
         self.container = storage.container
         self.errors = errors
         self.session = ProfileSession()
-        self.sync = sync
-        self.services = AppServices(storageMode: storage.mode, configuration: configuration)
-        if !configuration.isRunningTests {
-            sync.start()
-        }
+        self.library = SharedLibraryService(modelContainer: storage.container, deviceID: AppConfiguration.installationID,
+                                            isEnabled: !configuration.isRunningTests)
+        self.backup = PrivateBackupService(isEnabled: !configuration.isRunningTests)
+        self.services = AppServices(configuration: configuration, storageWarning: storage.warning)
     }
 }

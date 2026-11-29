@@ -26,7 +26,6 @@
 		7A0000000000000000000012 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		7A0000000000000000000013 /* NutiFit.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = NutiFit.entitlements; sourceTree = "<group>"; };
 		7A0000000000000000000014 /* NutiFit.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = NutiFit.xcconfig; sourceTree = "<group>"; };
-		7A0000000000000000000015 /* NutiFit-LocalOnly.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = "NutiFit-LocalOnly.entitlements"; sourceTree = "<group>"; };
 		7A0000000000000000000016 /* NutiFitTests.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = NutiFitTests.xcconfig; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -88,7 +87,6 @@
 				7A0000000000000000000016 /* NutiFitTests.xcconfig */,
 				7A0000000000000000000012 /* Info.plist */,
 				7A0000000000000000000013 /* NutiFit.entitlements */,
-				7A0000000000000000000015 /* NutiFit-LocalOnly.entitlements */,
 			);
 			path = Config;
 			sourceTree = "<group>";

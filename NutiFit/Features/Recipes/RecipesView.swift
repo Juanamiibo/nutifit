@@ -45,7 +45,7 @@ private enum RecipesSheet: Identifiable {
 struct RecipesView: View {
     let profile: Profile
     @Environment(\.modelContext) private var context
-    @Environment(LibrarySyncService.self) private var sync
+    @Environment(SharedLibraryService.self) private var sync
     @Environment(ErrorCenter.self) private var errors
     @Query(sort: \Recipe.title) private var recipes: [Recipe]
     @Query private var favorites: [FavoriteRecipe]
@@ -101,6 +101,25 @@ struct RecipesView: View {
                     }
                     .listRowInsets(EdgeInsets())
                     .listRowBackground(Color.clear)
+                }
+
+                if !sync.isConnected {
+                    Section {
+                        NavigationLink {
+                            SharedLibraryView()
+                        } label: {
+                            Label {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text("Connect the Shared Library").font(.subheadline.weight(.semibold))
+                                    Text("Choose the shared iCloud Drive folder so both iPhones see the same recipes.")
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                }
+                            } icon: {
+                                Image(systemName: "folder.badge.person.crop")
+                            }
+                        }
+                    }
                 }
 
                 if filter.isActive || hideDisliked {
@@ -191,9 +210,9 @@ struct RecipesView: View {
                 }
                 Button("Cancel", role: .cancel) { pendingDeletion = nil }
             } message: {
-                Text(pendingDeletion?.isInSharedZone == true || sync.role != .notShared
-                     ? "It will be removed from the shared library on every iPhone. This can’t be undone."
-                     : "This can’t be undone.")
+                Text(sync.isConnected
+                     ? "It will be removed from the shared library on both iPhones. Diary entries already logged are kept. This can’t be undone."
+                     : "Diary entries already logged are kept. This can’t be undone.")
             }
         }
     }
@@ -255,9 +274,6 @@ struct RecipeRow: View {
                 }
                 if recipe.categories.contains(.thermomix) {
                     Label("Thermomix", systemImage: RecipeCategory.thermomix.systemImage).font(.caption).foregroundStyle(.secondary)
-                }
-                if recipe.isInSharedZone {
-                    Image(systemName: "person.2.fill").font(.caption).foregroundStyle(.secondary).accessibilityLabel("Shared library")
                 }
             }
             .labelStyle(.titleAndIcon)

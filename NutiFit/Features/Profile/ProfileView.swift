@@ -6,7 +6,8 @@ struct ProfileView: View {
     @Environment(\.modelContext) private var context
     @Environment(ProfileSession.self) private var session
     @Environment(ErrorCenter.self) private var errors
-    @Environment(LibrarySyncService.self) private var sync
+    @Environment(SharedLibraryService.self) private var library
+    @Environment(PrivateBackupService.self) private var backup
     @Environment(AppServices.self) private var services
     @Query(sort: \Profile.createdAt) private var profiles: [Profile]
     @State private var showingAddProfile = false
@@ -74,16 +75,20 @@ struct ProfileView: View {
                     }
                 }
 
-                Section("iCloud") {
-                    NavigationLink { LibrarySharingView() } label: {
+                Section("Sync & Backup") {
+                    NavigationLink { SharedLibraryView() } label: {
                         LabeledContent {
-                            Text(sync.phase.label)
+                            Text(library.phase.label)
                         } label: {
-                            Label("Recipe Sharing & Sync", systemImage: sync.phase.systemImage)
+                            Label("Shared Library", systemImage: library.phase.systemImage)
                         }
                     }
                     NavigationLink { BackupSettingsView() } label: {
-                        Label("Backup of Private Data", systemImage: "lock.icloud")
+                        LabeledContent {
+                            Text(backup.isConfigured ? "On" : "Off")
+                        } label: {
+                            Label("Backup of Private Data", systemImage: "externaldrive.badge.checkmark")
+                        }
                     }
                 }
 
@@ -101,7 +106,7 @@ struct ProfileView: View {
                         confirmDelete = true
                     }
                 } footer: {
-                    Text("Deletes this profile’s diary, water log, goals, favorites and custom meals on this iPhone and in its iCloud backup. Shared recipes are not affected.")
+                    Text("Deletes this profile’s diary, water log, goals, favorites and custom meals on this iPhone (the next backup won’t include them). Shared recipes are not affected.")
                 }
             }
             .navigationTitle("Profile")

@@ -1,147 +1,123 @@
 # Arquitectura de NutiFit
 
-## 1. Tecnologías elegidas y por qué
+## 1. Tecnologías y por qué
 
 | Necesidad | Elección | Motivo |
 |---|---|---|
-| Lenguaje e interfaz | Swift + SwiftUI (iOS 18) | Nativo, accesible por defecto (Dynamic Type, VoiceOver, modo oscuro), API `Tab` moderna. |
-| Persistencia local | SwiftData | Nativo, integrado con SwiftUI (`@Query`), y sabe replicar automáticamente a la base de datos **privada** de CloudKit. |
-| Biblioteca compartida | CloudKit + **CKSyncEngine** + **CKShare** de zona | SwiftData **no admite** compartir entre Apple ID distintos (CKShare). CKSyncEngine (iOS 17+) es la API de Apple para sincronizar zonas propias, incluida la base de datos *shared*. |
-| Gráficos | Swift Charts | Nativo, con accesibilidad. |
-| Datos externos | Open Food Facts (HTTP, sin clave) | Base de datos abierta de productos envasados. Solo bajo demanda. |
-| PDF | PDFKit | Nativo. |
-| DOCX | Lector ZIP + DEFLATE propio (≈300 líneas, probado) | iOS no tiene API pública para descomprimir ZIP. Así se evita una dependencia externa y se puede probar en cualquier plataforma. |
-| Lógica sin interfaz | Paquete Swift `NutiFitCore` | Separa el motor nutricional, la importación y la resolución de conflictos de la interfaz y de la persistencia, y permite ejecutar las pruebas fuera de Xcode. |
+| Interfaz | Swift + SwiftUI (iOS 18) | Nativo y accesible por defecto (Dynamic Type, VoiceOver, modo oscuro). |
+| Persistencia local | SwiftData | Nativo, integrado con SwiftUI (`@Query`). |
+| Biblioteca compartida | Carpeta compartida de **iCloud Drive**, elegida en la app Archivos | Gratis, sin servidor y **sin ninguna capacidad de pago**: el acceso lo concede el usuario al elegir la carpeta (marcador de seguridad). |
+| Copia de seguridad privada | Archivo JSON en una carpeta privada elegida por el usuario | Gratis; no depende solo de la copia del dispositivo. |
+| Compilación | GitHub Actions (macOS) | No hay Mac. Los runners macOS de GitHub son gratuitos. |
+| Instalación | AltStore / SideStore con Apple ID gratuito | Única vía gratuita desde Windows. |
+| Gráficos, PDF | Swift Charts, PDFKit | Nativos. |
+| DOCX | Lector ZIP + DEFLATE propio | iOS no tiene API pública para ZIP; así se evitan dependencias y se prueba en Windows. |
+| Lógica sin interfaz | Paquete Swift `NutiFitCore` | Separa motor nutricional, importación y fusión de la interfaz y la persistencia, y permite probarlos en Windows. |
 
-No hay dependencias de terceros.
+No hay dependencias de terceros ni claves de API.
 
-## 2. Conflictos detectados en los requisitos y cómo se han resuelto
+## 2. Decisiones ante las restricciones (sin Mac, sin pagar)
 
-1. **"Biblioteca compartida con CKShare" vs "preferencia por SwiftData".** SwiftData solo sincroniza con la base de datos privada del propio usuario. Solución híbrida: SwiftData para todo lo local; la biblioteca se sincroniza con CKSyncEngine en una zona propia compartida con un CKShare de zona.
-2. **"No sincronizar diarios" vs "copias de seguridad automáticas en iCloud".** Se interpreta como *no compartir*: los datos privados se replican solo a la base de datos **privada del Apple ID de cada persona** (nadie más puede leerla) y nunca a la zona compartida. Se puede desactivar en *Profile → Backup of Private Data*.
-3. **Separación física.** Para que sea imposible que un diario acabe en la biblioteca, se usan **dos almacenes SwiftData** y **dos contenedores de CloudKit**:
-   - `iCloud.<id>`: solo datos privados (replicación de SwiftData).
-   - `iCloud.<id>.library`: solo registros `Recipe`.
-4. **Dos perfiles y dos iPhone.** Cada iPhone guarda los perfiles creados en él. Lo habitual es un perfil por iPhone (cada uno con su Apple ID), pero se pueden tener los dos perfiles en el mismo iPhone. Las notificaciones solo se programan para el **perfil activo** del iPhone, para no recibir los avisos del otro.
-5. **Redes sociales.** Instagram no ofrece acceso público al texto de las publicaciones (su oEmbed exige un token de Meta). TikTok y YouTube tienen oEmbed público. NutiFit solo usa lo que las plataformas publican sin iniciar sesión (oEmbed y metadatos públicos de la página) y, si no basta, ofrece **pegar el texto** copiado desde la app o introducirla manualmente. No hay técnicas para saltarse restricciones.
-6. **Cookidoo.** No hay API pública. Se leen los datos estructurados (schema.org) si la página es pública; si exige suscripción, se informa y se ofrece importar el PDF exportado o pegar el texto.
-7. **Volumen y masa.** Solo se convierte con una densidad conocida (del catálogo, del alimento o introducida por el usuario). El resultado se marca como *Estimated*.
-8. **Cuenta gratuita de desarrollador.** No permite iCloud. Hay un modo de compilación "solo local" (ver INSTALACION.md).
-9. **Resumen diario por notificación.** Una notificación local no puede calcular datos en el futuro: el resumen de hoy se reprograma con los totales actuales cada vez que se registra algo o se abre la app; los días siguientes muestran un texto genérico.
+1. **CloudKit/CKShare exige la cuenta de pago** (las apps firmadas con Apple ID gratuito no pueden usar iCloud ni notificaciones push). Por eso la biblioteca usa una carpeta de iCloud Drive compartida desde la app Archivos, que cualquier app puede usar sin permisos especiales. La versión CloudKit queda en git (`cloudkit-version`).
+2. **Biblioteca compartida por defecto.** No hay propietario ni invitaciones en la app: ambos iPhone apuntan a la misma carpeta.
+3. **Dos iPhone escribiendo a la vez.** Cada iPhone escribe solo en su subcarpeta `devices/<id>/`; nunca hay dos escritores para el mismo archivo, así que iCloud Drive no genera conflictos propios. La fusión se hace en la app con **vectores de versión** (sección 7).
+4. **Copia de seguridad privada.** No hay replicación automática a iCloud sin la cuenta de pago, así que se escribe un archivo de copia en una carpeta privada al salir de la app, con restauración que no sobrescribe nada. La app impide que esa carpeta esté dentro de la compartida.
+5. **Notificaciones**: locales (no requieren capacidades de pago). Solo se programan para el perfil activo del iPhone.
+6. **Redes sociales y Cookidoo**: solo contenido público (oEmbed y metadatos). Si no basta, se avisa y se ofrece pegar el texto o introducir la receta a mano.
+7. **Volumen y masa**: solo con densidad conocida; el resultado se marca *Estimated*.
 
 ## 3. Capas
 
 ```mermaid
 flowchart TB
-  UI["SwiftUI · Features/*, DesignSystem/*"] --> Repo["Repositorios · Persistence/Repositories.swift"]
-  UI --> Services["Servicios · importación, Open Food Facts, notificaciones, errores"]
-  Repo --> SD[("SwiftData")]
-  Repo --> SyncSvc["LibrarySyncService (MainActor)"]
-  SyncSvc --> Engine["LibrarySyncEngine (actor, CKSyncEngine)"]
-  Engine --> CKLib[("CloudKit · iCloud.id.library")]
-  SD -- "Private.store (replicación SwiftData)" --> CKPriv[("CloudKit · iCloud.id (privada)")]
-  UI --> Core["NutiFitCore · motor nutricional, parsers, duplicados, conflictos"]
-  Services --> Core
-  Repo --> Core
+  UI["SwiftUI · Features, DesignSystem"] --> Repo["Repositorios"]
+  UI --> Services["Servicios · importación, Open Food Facts, notificaciones, errores, copia de seguridad"]
+  Repo --> SD[("SwiftData · Private.store + Library.store")]
+  Repo --> Lib["SharedLibraryService (MainActor)"]
+  Lib --> Engine["SharedLibrarySyncEngine (actor)"]
+  Engine --> Folder[("Carpeta compartida de iCloud Drive")]
+  Services --> Backup[("Carpeta privada de copia")]
+  UI --> Core["NutiFitCore · nutrición, importación, LibrarySyncPlanner, duplicados"]
+  Engine --> Core
 ```
 
-- **Interfaz** (`Features`, `DesignSystem`): solo presenta y llama a repositorios y servicios.
-- **Lógica de negocio** (`NutiFitCore`): pura, determinista, sin dependencias de UIKit, SwiftData ni CloudKit.
-- **Persistencia** (`Persistence`): modelos SwiftData y repositorios, los únicos que escriben en los almacenes.
-- **Sincronización** (`Sync`): separada de los datos privados; solo conoce el modelo `Recipe`.
-- **Errores**: todos pasan por `AppError` + `ErrorCenter` (alerta única, mensajes en inglés, registro con `os.Logger`).
+- **Interfaz**: solo presenta y llama a repositorios y servicios.
+- **Lógica de negocio** (`NutiFitCore`): pura, determinista y probada en Windows.
+- **Persistencia**: modelos y repositorios, los únicos que escriben en los almacenes.
+- **Sincronización** (`Sync/`): solo conoce `Recipe` y `RecipeTombstone`; no puede leer datos privados.
+- **Errores**: `AppError` + `ErrorCenter` (alerta única con mensajes en inglés, más registro con `os.Logger`).
 
-## 4. Modelo de datos
+## 4. Datos
 
-### Almacén privado (`Private.store` → `iCloud.<id>` base de datos privada)
+### Almacén privado (`Private.store`): nunca sale del iPhone salvo en la copia de seguridad
 
-| Modelo | Campos principales | Ámbito |
+| Modelo | Contenido | Ámbito |
 |---|---|---|
-| `Profile` | nombre, objetivo (Muscle Gain/Maintenance/Weight Loss), objetivos diarios opcionales (kcal, P, C, G), agua (activado, objetivo), preferencias, alimentos que no gustan, ajustes de notificación | perfil |
-| `DiaryEntry` | `profileID`, día, fecha y hora, comida, nombre, cantidad + unidad, kcal/P/C/G **instantánea**, estado (Complete/Estimated/Partial), elemento original en JSON | perfil |
-| `WaterEntry` | `profileID`, fecha, ml | perfil |
-| `CustomMeal` | `profileID`, nombre, componentes (alimentos/recetas + cantidades) | perfil |
-| `FavoriteRecipe` | `profileID`, `recipeID` | perfil |
-| `CreatorProfile` | `profileID`, nombre, plataforma, usuario, enlace, notas | perfil |
-| `CustomFood` | alimento con valores por 100 g/ml introducidos por el usuario | dispositivo |
+| `Profile` | nombre, objetivo, objetivos diarios opcionales, agua, preferencias, alimentos que no gustan, notificaciones | perfil |
+| `DiaryEntry` | comida, cantidad + unidad, kcal/P/C/G como **instantánea**, estado, elemento original | perfil |
+| `WaterEntry` | ml y fecha | perfil |
+| `CustomMeal`, `FavoriteRecipe`, `CreatorProfile` | comidas personalizadas, favoritos, creadores | perfil |
+| `CustomFood` | alimentos con valores introducidos por el usuario | dispositivo |
 
-Todas las consultas filtran por `profileID`. Borrar un perfil borra todos sus objetos uno a uno, para que el borrado llegue también a iCloud.
+Todas las consultas filtran por `profileID`. Borrar un perfil borra todo lo suyo.
 
-### Almacén de biblioteca (`Library.store`, local; sincronizado por CKSyncEngine)
+### Almacén de biblioteca (`Library.store`)
 
-| Modelo | Campos |
+| Modelo | Contenido |
 |---|---|
-| `Recipe` | `id`, `contentData` (JSON de `RecipeContent`), columnas cacheadas para listas/filtros (kcal y macros por ración, tiempo, categorías, tipos de comida, texto de búsqueda), metadatos de sincronización (zona, propietario, *system fields* del registro, `needsUpload`) |
-| `CachedFood` | productos de Open Food Facts guardados para usarlos sin conexión |
+| `Recipe` | `RecipeContent` en JSON + **vector de versión**, fecha y dispositivo de la última edición + columnas para listas y filtros |
+| `RecipeTombstone` | versión de borrado de una receta, para propagar el borrado e impedir que una copia antigua la resucite |
+| `CachedFood` | productos de Open Food Facts para uso sin conexión |
 
-`RecipeContent` (en `NutiFitCore`) es **el formato interno único** de cualquier receta, venga de donde venga: título, descripción, ingredientes (`RecipeIngredient` con texto original, cantidad, unidad, alimento enlazado con su nutrición, valores manuales, exclusión, nota), pasos, raciones, tiempo, categorías, tipos de comida, fuente, modo de nutrición (calculada / manual) y peso final opcional.
+`RecipeContent` es **el formato interno único** de cualquier receta, venga de donde venga.
 
-### Registro de CloudKit
+### Carpeta compartida
 
-Tipo `Recipe`, nombre del registro = UUID de la receta, zona `RecipeLibrary`:
-
-- `payload` (**cifrado de extremo a extremo**, `encryptedValues`): JSON de `RecipeSyncPayload` = contenido + fecha de última edición + id anónimo de instalación.
-- `title` (cifrado).
-- `schemaVersion`.
-
-## 5. Motor nutricional (`NutiFitCore/Nutrition`)
-
-- Valores almacenados **por 100 g o 100 ml**. `valor = por100 × cantidad / 100`.
-- Unidades: g, kg, mg, oz, lb (exactas); ml, cl, dl, l, cucharadita (5 ml), cucharada (15 ml) (exactas); taza (240 ml, **aproximada**); pieza, loncha, diente, pizca, ración (requieren datos del alimento).
-- **Nunca** se asume 1 ml = 1 g. Volumen ↔ masa solo con densidad del alimento o con una medida doméstica del catálogo (p. ej. "1 cucharada de miel = 21 g"); el resultado es *Estimated*.
-- Piezas: peso típico del catálogo (p. ej. huevo grande 50 g) → *Estimated*. Sin peso típico → se pide al usuario.
-- Crudo y cocinado son **alimentos distintos** en el catálogo; nunca se mezclan. Si un nombre es ambiguo ("rice", "chicken"), no se elige automáticamente.
-- Estados:
-  - **Complete**: todos los ingredientes tienen datos y solo conversiones exactas.
-  - **Estimated**: hay conversiones aproximadas (densidad, peso típico, taza).
-  - **Partial**: falta información de algún ingrediente; el total es un **mínimo** y se indica qué ingrediente revisar.
-- Redondeo solo al mostrar: kcal a enteros, gramos a un decimal, "half away from zero", después de sumar.
-- Valores manuales de receta: se guardan por ración y se conservan al editar ingredientes hasta pulsar *Recalculate*.
-- El diario guarda una **instantánea** de los valores: editar una receta no cambia el historial.
-- No hay IA ni valores inventados: si falta un dato, el resultado es *Partial*.
-
-## 6. Importación (`NutiFitCore/Import` + `Services/RecipeImportService`)
-
-```mermaid
-flowchart LR
-  L[Enlace] --> C{Plataforma}
-  C -->|Web / blog / Cookidoo| H[HTML → schema.org JSON-LD] --> D
-  H -.sin datos estructurados.-> T
-  C -->|YouTube / TikTok| O[oEmbed oficial + metadatos públicos] --> T
-  C -->|Instagram| M[Metadatos públicos] --> T
-  F[TXT / PDF / DOCX] --> T[Parser de texto: secciones, ingredientes, raciones, tiempo]
-  P[Texto pegado] --> T
-  T --> D[RecipeDraft]
-  D --> K[Enlazar solo coincidencias únicas del catálogo]
-  K --> R[Pantalla de revisión → duplicados → guardar]
+```
+NutiFit Recipes/
+  NutiFit Library.json                 marcador
+  devices/<id de instalación>/<id de receta>.json   (LibraryRecipeFile → RecipeVersion)
 ```
 
-- El parser entiende inglés y español ("200 g de harina", "3 dientes de ajo", "sal al gusto", "Para 4 personas", "Preparación").
-- Rangos ("1–2 cucharadas") y "al gusto" **no** se convierten en números: quedan pendientes con una nota.
-- Un documento con varias recetas ofrece elegir cuál importar.
-- La revisión marca en naranja los campos no encontrados. Si la fuente publica nutrición, se ofrece "Use These Values", nunca se aplica sola.
-- Duplicados: misma URL de origen (normalizada) o título e ingredientes similares (Jaccard). Se muestran las recetas parecidas con *Save Anyway* / *Cancel Import*. Nunca se fusiona.
+## 5. Motor nutricional
 
-## 7. Sincronización y privacidad (`Sync/`)
+- Valores **por 100 g o 100 ml**: `valor = por100 × cantidad / 100`.
+- Unidades exactas: g, kg, mg, oz, lb, ml, cl, dl, l, cucharadita (5 ml) y cucharada (15 ml). Aproximadas: taza (240 ml), piezas, lonchas, dientes, pizcas y raciones (requieren datos del alimento).
+- **Nunca** se asume 1 ml = 1 g: volumen ↔ masa solo con densidad o con una medida doméstica del alimento, y se marca *Estimated*.
+- Crudo y cocinado son alimentos distintos; los nombres ambiguos no se eligen automáticamente.
+- Estados: **Complete**, **Estimated** (hay conversiones aproximadas) y **Partial** (faltan datos; el total es un mínimo y se indica qué ingrediente revisar).
+- Redondeo solo al mostrar (kcal enteras, gramos con un decimal) y siempre después de sumar.
+- Valores manuales de receta: se conservan hasta pulsar *Recalculate*.
+- El diario guarda instantáneas: editar una receta no cambia el historial.
 
-- **Propietario**: zona `RecipeLibrary` en su base de datos privada del contenedor de biblioteca + `CKShare(recordZoneID:)` con `publicPermission = .none` (solo invitados). Todas las recetas presentes y futuras de la zona quedan compartidas.
-- **Participante**: tras aceptar, la zona aparece en su base de datos *shared*. Un segundo `CKSyncEngine` la sincroniza. Las recetas nuevas se crean en la zona activa (la compartida).
-- **Sin conexión**: todo funciona en local. CKSyncEngine guarda su cola de cambios pendientes en disco (`Application Support/NutiFit/Sync/*.json`) y la envía al volver la conexión. Además `Recipe.needsUpload` vuelve a encolar cambios al arrancar.
-- **Conflictos** (`RecipeConflictResolver`): si los dos iPhone editan la misma receta sin conexión, gana la edición más reciente (empate → id de instalación, determinista en ambos iPhone) y **la versión perdedora se guarda como receta aparte** "… (conflicted copy)". No se pierde nada.
-- **Borrado mientras se edita en el otro iPhone**: gana la edición (la receta se recrea) para no perder trabajo.
-- **Cambio de cuenta de iCloud**: las recetas compartidas por otra cuenta se eliminan del dispositivo; las propias se conservan y se vuelven a subir a la nueva cuenta.
-- **Dejar de compartir / abandonar**: las recetas de la zona compartida se eliminan del iPhone del participante; el propietario las conserva.
+## 6. Importación
 
-## 8. Diseño e interfaz
+Enlace (web/blog/Cookidoo → schema.org JSON-LD; YouTube/TikTok → oEmbed oficial + metadatos públicos; Instagram → metadatos públicos), documentos (TXT, PDF con PDFKit, DOCX) y texto pegado → `RecipeDraft` → solo se enlazan los alimentos cuya coincidencia es única → pantalla de revisión (campos no encontrados en naranja) → comprobación de duplicados → guardar. Nunca se guarda sin confirmar.
 
-- Estilo inspirado en Salud: fondo agrupado, tarjetas redondeadas, colores por nutriente (energía naranja, proteína azul, hidratos verde, grasa morado, agua cian), colores del sistema que se adaptan al modo oscuro.
-- Accesibilidad: tipografías dinámicas del sistema, etiquetas y valores de VoiceOver en anillos, barras y gráficos, objetivos táctiles de 44 pt.
-- Los objetivos se muestran como referencia ("X of Y kcal", "to target"/"above target") sin colores de alarma ni recomendaciones. Hay un aviso fijo de que no son consejo médico.
+## 7. Sincronización de la biblioteca
 
-## 9. Limitaciones conocidas y mejoras posibles
+**Vectores de versión.** Cada receta lleva un contador por iPhone: `{hijo: 3, padre: 1}`. Cada edición incrementa el contador del iPhone que edita. Comparando vectores se sabe si una versión desciende de otra o si fueron **concurrentes** (editadas por separado), sin fiarse de los relojes.
 
-- La app no se ha compilado todavía (ver README).
-- Sin escáner de códigos de barras (la API de Open Food Facts ya lo admite en el núcleo: `OpenFoodFacts.productURL(barcode:)`).
-- Sin extensión de "Compartir" de iOS (para enviar enlaces desde Instagram/TikTok directamente a NutiFit); de momento se pega el enlace o el texto.
-- PDF escaneados (sin texto): se informa; no hay OCR.
-- El catálogo local tiene ~70 alimentos básicos; el resto se obtiene de Open Food Facts o se crea como alimento propio.
+**Fusión** (`LibraryMerge`, `LibrarySyncPlanner` en NutiFitCore):
+
+1. Para cada receta se reúnen la versión local y las de todas las subcarpetas `devices/*`.
+2. Si una versión desciende de todas las demás, gana.
+3. Si hay versiones concurrentes: una edición gana a un borrado; entre ediciones gana la más reciente (empate → id del iPhone). Las demás ediciones se conservan como recetas "… (conflicted copy)", con un id derivado de la versión perdedora, así **los dos iPhone crean la misma copia** y no se duplica.
+4. El resultado se aplica en local, y se escribe en la subcarpeta propia solo si no está ya en la carpeta.
+
+Es determinista: los dos iPhone llegan al mismo estado y dejan de escribir; las pruebas simulan dos iPhone y lo comprueban.
+
+**E/S** (`SharedLibrarySyncEngine`): lectura y escritura con `NSFileCoordinator` (necesario con iCloud Drive). Los archivos aún no descargados (marcadores `.icloud` o estado *notDownloaded*) se piden a iCloud y se leen en la pasada siguiente. Los archivos ilegibles se ignoran sin bloquear la sincronización.
+
+**Cuándo**: al abrir la app, cada 30 s mientras está abierta, 1,5 s después de cada cambio, al salir y con *Sync Now*.
+
+## 8. Diseño
+
+Estilo inspirado en Salud: fondo agrupado, tarjetas redondeadas, colores por nutriente que se adaptan al modo oscuro, etiquetas de VoiceOver en anillos, barras y gráficos. Los objetivos se muestran como referencia, sin colores de alarma ni recomendaciones.
+
+## 9. Limitaciones
+
+- La app no se ha compilado todavía: lo hará GitHub Actions en la primera ejecución.
+- Con un Apple ID gratuito la firma caduca cada 7 días (AltStore/SideStore la renuevan) y hay como máximo 3 apps instaladas así por iPhone.
+- La sincronización depende de que iCloud Drive mueva los archivos (normalmente de segundos a un par de minutos).
+- Sin escáner de códigos de barras, sin extensión de "Compartir" y sin OCR de PDF escaneados.

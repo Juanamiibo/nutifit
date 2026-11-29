@@ -1,79 +1,62 @@
 # NutiFit
 
-Aplicación iOS (iPhone, iOS 18+) para gestionar recetas, comidas diarias y objetivos nutricionales de **dos personas**, con una **biblioteca de recetas compartida por iCloud** y **diarios completamente privados**.
+Aplicación iOS (iPhone, iOS 18+) para gestionar recetas, comidas diarias y objetivos nutricionales de **dos personas**, con una **biblioteca de recetas compartida** y **diarios completamente privados**.
 
 - Interfaz en inglés, sistema métrico, tema claro/oscuro automático.
 - Pestañas: **Home · Recipes · Diary · Profile**.
-- Sin servidor propio: SwiftUI + SwiftData + CloudKit (CKSyncEngine + CKShare) + Swift Charts. Sin dependencias externas.
+- **Coste cero**: sin Mac, sin cuenta de Apple Developer de pago, sin servidor. SwiftUI + SwiftData + Swift Charts, sin dependencias externas.
 
----
+## Cómo funciona sin pagar nada
 
-## Estado del proyecto (léelo primero)
+| Necesidad | Solución gratuita |
+|---|---|
+| Compilar sin Mac | **GitHub Actions** compila y prueba la app en un Mac en la nube (gratis en repositorios públicos; los privados tienen minutos gratis al mes). Produce el archivo `NutiFit.ipa`. |
+| Instalar en los iPhone | **AltStore** (o SideStore) desde Windows con un **Apple ID gratuito**. La firma dura 7 días y AltStore la renueva automáticamente. |
+| Biblioteca compartida | Una **carpeta compartida de iCloud Drive** (plan gratuito de 5 GB). Los dos iPhone eligen la misma carpeta y las recetas se sincronizan solas. |
+| Copia de seguridad privada | Un archivo de copia automático en una carpeta privada de iCloud Drive que eliges tú. |
 
-| Parte | Estado | Cómo se ha comprobado |
-|---|---|---|
-| `Packages/NutiFitCore` (motor nutricional, unidades, catálogo, importadores TXT/DOCX/HTML/redes, duplicados, conflictos, filtros, notificaciones) | **Compilado y probado** | `swift test` con Swift 6.4.3: **98 pruebas, 0 fallos** |
-| App iOS (`NutiFit/`: SwiftUI, SwiftData, CloudKit, PDFKit) | **Escrita, sin compilar todavía** | Se desarrolló en Windows, donde Xcode no existe. Se revisó a mano y con revisiones independientes, pero **la primera compilación en Xcode puede mostrar algún error** que habrá que corregir |
-| Pruebas de la app (`NutiFitTests/`: separación de perfiles, repositorios, mapeo CloudKit, importación PDF/DOCX/TXT reales) | **Escritas, sin ejecutar** | Requieren Xcode + simulador |
-| Sincronización entre dos iPhone | **No probada** | Requiere Mac, cuenta de Apple Developer de pago, dos Apple ID y dos dispositivos. Hay un plan de pruebas manual en [docs/PRUEBAS.md](docs/PRUEBAS.md) |
+## Estado del proyecto
 
-> Nada de lo marcado "sin compilar" o "no probado" debe considerarse verificado. El catálogo nutricional ([FoodCatalog.json](Packages/NutiFitCore/Sources/NutiFitCore/Resources/FoodCatalog.json)) contiene valores de USDA FoodData Central (SR Legacy) transcritos y redondeados; cada alimento indica su descripción USDA original para poder contrastarlo. Conviene revisar los que más uséis.
+| Parte | Estado |
+|---|---|
+| `Packages/NutiFitCore`: motor nutricional, unidades, catálogo, importadores, duplicados, **sincronización (fusión con vectores de versión)**, filtros, notificaciones | **Compilado y probado en Windows: 110 pruebas, 0 fallos** (Swift 6.4.3) |
+| App iOS (`NutiFit/`) | **Escrita y revisada, sin compilar todavía.** La primera ejecución de GitHub Actions la compilará; si hay errores, aparecerán en el registro y se corrigen. |
+| Pruebas de la app (`NutiFitTests/`, 34 pruebas: separación de perfiles, sincronización con archivos reales entre dos "iPhone" simulados, copia de seguridad, importación PDF/DOCX/TXT) | **Escritas, sin ejecutar**: se ejecutan en GitHub Actions |
+| Sincronización real entre dos iPhone por iCloud Drive | **Sin probar**: plan manual en [docs/PRUEBAS.md](docs/PRUEBAS.md) |
 
----
+> El catálogo nutricional ([FoodCatalog.json](Packages/NutiFitCore/Sources/NutiFitCore/Resources/FoodCatalog.json)) contiene ~70 alimentos con valores de USDA FoodData Central (SR Legacy) transcritos y redondeados; cada uno incluye su descripción USDA para poder contrastarlo.
 
-## Requisitos
+## Guías
 
-- Un **Mac** con **Xcode 16** o posterior (iOS 18 SDK).
-- **Cuenta de Apple Developer de pago** (99 €/año) para iCloud. Con una cuenta gratuita ("Personal Team") la app funciona pero **sin iCloud** (sin compartir ni copia de seguridad), y la instalación caduca a los 7 días. Ver [modo local](docs/INSTALACION.md#modo-sin-icloud).
-- Dos iPhone con iOS 18+, cada uno con su Apple ID iniciado en iCloud.
-
-## Puesta en marcha rápida
-
-1. **Abrir** `NutiFit.xcodeproj` en Xcode.
-2. **Configurar el identificador**: edita [Config/NutiFit.xcconfig](Config/NutiFit.xcconfig) y cambia `NUTIFIT_BUNDLE_ID = com.yourname.nutifit` por uno tuyo (p. ej. `com.tuapellido.nutifit`).
-3. **Firmar**: target *NutiFit* → *Signing & Capabilities* → elige tu *Team*. Comprueba que en *iCloud → Containers* aparecen marcados `iCloud.<tu id>` e `iCloud.<tu id>.library` (si salen en rojo, pulsa el botón de refrescar).
-4. **Probar**: elige un simulador de iPhone y pulsa ⌘U (pruebas) y ⌘R (ejecutar).
-5. **Instalar en el iPhone**: conecta el iPhone, actívale el *Modo de desarrollador* y pulsa ⌘R.
-6. **Compartir la biblioteca** con el segundo iPhone: [docs/COMPARTIR.md](docs/COMPARTIR.md).
-
-Guías completas:
-
-- [docs/INSTALACION.md](docs/INSTALACION.md): instalación en un iPhone paso a paso.
-- [docs/CLOUDKIT.md](docs/CLOUDKIT.md): configuración de CloudKit, permisos y qué datos hay en cada base de datos.
-- [docs/COMPARTIR.md](docs/COMPARTIR.md): compartir la biblioteca con el segundo iPhone.
-- [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md): decisiones técnicas, modelo de datos, motor nutricional y sincronización.
-- [docs/PRUEBAS.md](docs/PRUEBAS.md): pruebas automatizadas, resultados y plan de pruebas manuales.
+1. [docs/INSTALACION.md](docs/INSTALACION.md): compilar con GitHub e instalar en los iPhone desde Windows.
+2. [docs/COMPARTIR.md](docs/COMPARTIR.md): crear la carpeta compartida, conectar los dos iPhone y configurar la copia de seguridad.
+3. [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md): decisiones técnicas, datos, motor nutricional y sincronización.
+4. [docs/PRUEBAS.md](docs/PRUEBAS.md): pruebas automatizadas y plan de pruebas manuales.
 
 ## Estructura
 
 ```
-NutiFit.xcodeproj/           Proyecto Xcode (carpetas sincronizadas de Xcode 16) + esquema compartido
-Config/                      xcconfig (identificadores), Info.plist, entitlements
+.github/workflows/ios.yml    Compilación, pruebas e IPA en GitHub Actions (Mac en la nube)
+NutiFit.xcodeproj/           Proyecto Xcode
+Config/                      xcconfig, Info.plist, entitlements (vacío: no requiere capacidades de pago)
 NutiFit/                     App iOS
-  App/                       Punto de entrada, AppDelegate/SceneDelegate (aceptar invitaciones), configuración
-  Persistence/               Modelos SwiftData (almacén privado y almacén de biblioteca) y repositorios
-  Sync/                      CKSyncEngine para la biblioteca + gestión de CKShare
-  Services/                  Errores, sesión de perfil, Open Food Facts, importación, notificaciones, conectividad
-  DesignSystem/              Componentes reutilizables (tarjetas, anillos, barras, campos numéricos…)
-  Features/                  Home, Recipes, Import, Diary, Profile
-  Resources/                 Assets (icono, color de acento)
-NutiFitTests/                Pruebas de la app (simulador)
-Packages/NutiFitCore/        Paquete Swift multiplataforma con toda la lógica sin interfaz + 98 pruebas
+  App/                       Punto de entrada y composición
+  Persistence/               Modelos SwiftData, repositorios, copia de seguridad
+  Sync/                      Biblioteca compartida por carpeta (iCloud Drive)
+  Services/                  Errores, perfiles, Open Food Facts, importación, notificaciones
+  DesignSystem/, Features/   Interfaz
+NutiFitTests/                Pruebas de la app (simulador iOS)
+Packages/NutiFitCore/        Lógica sin interfaz + 110 pruebas (se ejecutan en Windows)
 docs/                        Documentación
 ```
 
-## Ejecutar las pruebas del núcleo sin Xcode
+## Pruebas del núcleo en Windows
 
-En cualquier máquina con Swift 5.9+ (macOS, Linux o Windows):
-
-```bash
-cd Packages/NutiFitCore
+```powershell
+cd Packages\NutiFitCore
 swift test
 ```
 
-## Qué debes configurar tú (no se ha inventado nada)
+## Si algún día pagáis la cuenta de desarrollador
 
-- `NUTIFIT_BUNDLE_ID` en `Config/NutiFit.xcconfig`.
-- Tu *Development Team* en Xcode.
-- Los dos contenedores de iCloud se derivan automáticamente del identificador; Xcode los registra en tu cuenta al activar la capacidad.
-- Antes de distribuir por TestFlight/App Store: desplegar el esquema de CloudKit a *Production* (ver [docs/CLOUDKIT.md](docs/CLOUDKIT.md)).
+La versión con CloudKit/CKShare está guardada en git con la etiqueta `cloudkit-version`.

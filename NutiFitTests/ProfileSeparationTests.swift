@@ -3,7 +3,7 @@ import SwiftData
 @testable import NutiFit
 
 /// Requirement 13.4: profiles never see each other's data.
-/// Runs against a real in-memory SwiftData container with the app's two-store layout.
+/// Runs against a real (temporary) SwiftData container with the app's two-store layout.
 @MainActor
 final class ProfileSeparationTests: XCTestCase {
     private var container: ModelContainer!
@@ -12,7 +12,7 @@ final class ProfileSeparationTests: XCTestCase {
     private var dad: Profile!
 
     override func setUp() async throws {
-        container = try ModelContainerFactory.makeInMemory()
+        container = try ModelContainerFactory.makeTemporary()
         context = container.mainContext
         let profiles = ProfileRepository(context: context)
         son = try profiles.create(name: "Juan", goal: .muscleGain)

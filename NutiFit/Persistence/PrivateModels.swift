@@ -3,14 +3,13 @@ import SwiftData
 
 // MARK: - Private store
 //
-// Everything in this file lives in the PRIVATE store (`Private.store`). When iCloud
-// backup is on, SwiftData mirrors it to the user's own CloudKit *private* database
-// (container `iCloud.<bundle id>`). It is never written to the shared library zone,
-// so the other person can never see it.
+// Everything in this file lives in the PRIVATE store (`Private.store`). It is never
+// written to the shared library folder, so the other person can never see it. It
+// leaves the iPhone only as a backup file in a folder the user chooses
+// (`PrivateBackupService`).
 //
-// CloudKit mirroring rules respected here: every property has a default or is
-// optional, no unique constraints, no cross-store relationships. Rows belonging to
-// a profile carry a `profileID` and every query filters by it.
+// Rows belonging to a profile carry a `profileID` and every query filters by it.
+// There are no cross-store relationships with the library.
 
 @Model
 final class Profile {

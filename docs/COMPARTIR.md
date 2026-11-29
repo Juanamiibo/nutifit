@@ -1,51 +1,61 @@
-# Compartir la biblioteca de recetas con el segundo iPhone
+# Biblioteca compartida y copia de seguridad
 
-Solo se comparten **recetas**. Diarios, historial, objetivos, preferencias, agua y favoritos siguen siendo privados de cada persona.
+La biblioteca de recetas está **siempre compartida**: los dos iPhone usan la misma carpeta de iCloud Drive. Todo lo que uno crea, edita o borra le llega al otro. Los diarios, objetivos, agua, preferencias y favoritos **nunca** se escriben en esa carpeta.
 
-## Antes de empezar
+No hace falta pagar nada: basta el iCloud gratuito (5 GB) de cada uno; las recetas ocupan muy poco.
 
-- NutiFit instalado en **los dos** iPhone (ver [INSTALACION.md](INSTALACION.md)), compilado con iCloud activado.
-- Cada iPhone con **su propio Apple ID** en iCloud, y NutiFit permitido en *Ajustes → [nombre] → iCloud → Apps que usan iCloud*.
-- Conexión a Internet en ambos.
-- Decidid quién es el **propietario** de la biblioteca (por ejemplo, tú). Si los dos tenéis ya recetas, el que se una podrá añadir las suyas a la biblioteca compartida.
+## 1. Crear y compartir la carpeta (una sola vez, en tu iPhone)
 
-## En el iPhone del propietario
-
-1. Abre NutiFit → **Profile → Recipe Sharing & Sync**.
-2. Comprueba que el estado es *Up to date*. Si pone *Not signed in to iCloud* o *Off*, revisa la configuración de iCloud.
-3. Pulsa **Share Recipe Library…**.
-4. En la hoja de iCloud elige:
+1. Abre la app **Archivos** → **iCloud Drive**.
+2. Crea una carpeta nueva: `NutiFit Recipes`.
+3. Mantén pulsada la carpeta → **Compartir** → **Colaborar** (o *Compartir carpeta*):
    - **Quién puede acceder**: *Solo las personas que invites*.
-   - **Permiso**: *Puede hacer cambios* (para que tu padre pueda añadir, editar y borrar recetas). Con *Solo ver*, podrá consultarlas pero no modificarlas.
-5. Envía la invitación por **Mensajes** o **Mail** al teléfono o email del Apple ID de tu padre.
+   - **Permiso**: *Pueden hacer cambios*.
+4. Envía la invitación a tu padre por Mensajes o Mail.
+5. Tu padre abre la invitación en su iPhone: la carpeta aparece en **su** iCloud Drive (en la sección *Compartido*).
 
-## En el iPhone del participante
+> Requisitos: iCloud Drive activado en los dos iPhone (*Ajustes → [nombre] → iCloud → iCloud Drive*).
 
-1. Abre el enlace de la invitación **en el iPhone que tiene NutiFit instalado**.
-2. iOS abre NutiFit y acepta la invitación. Aparece el aviso *You joined the shared recipe library*.
-3. En **Profile → Recipe Sharing & Sync** debe poner *Shared by …*.
-4. Si ya tenía recetas propias, aparece **Add My N Recipes to the Shared Library**: púlsalo para que las vea el propietario.
+## 2. Conectar NutiFit en cada iPhone
 
-## Comprobación rápida
+1. NutiFit → **Profile → Shared Library → Choose Shared Folder…** (también se ofrece la primera vez que abres la app).
+2. Elige la carpeta `NutiFit Recipes`, no una carpeta de dentro, y pulsa *Abrir*.
+3. NutiFit crea dentro el archivo `NutiFit Library.json` y la subcarpeta `devices/`, y copia allí tus recetas.
+4. Haz lo mismo en el otro iPhone con **la misma carpeta**.
 
-1. En el iPhone del participante: **Recipes → + → New Recipe**, crea "Test" y guarda.
-2. En el iPhone del propietario aparece en unos segundos (puedes forzarlo con **Sync Now** o tirando hacia abajo en *Recipe Sharing & Sync*).
-3. Edita la receta en el propietario → el cambio llega al participante.
-4. Bórrala (pide confirmación) → desaparece de los dos.
+En *Shared Library* verás *Up to date*, la hora de la última sincronización y *iPhones using it: 2*.
 
-## Gestión
+## 3. Copia de seguridad de tus datos privados (cada uno en su iPhone)
 
-- **Ver o quitar participantes, dejar de compartir**: propietario → *Manage Sharing…*.
-- **Abandonar la biblioteca**: participante → *Leave Shared Library* (pide confirmación). Las recetas compartidas desaparecen de su iPhone; el propietario las conserva.
-- **Favoritos**: cada persona marca los suyos; no se comparten.
-- **Ediciones a la vez sin conexión**: se conserva la más reciente y la otra se guarda como "… (conflicted copy)". Revisad y borrad la que sobre.
+1. En la app Archivos → iCloud Drive, crea una carpeta **que no compartas**: `NutiFit Backup`.
+2. NutiFit → **Profile → Backup of Private Data → Choose Backup Folder…** → elige esa carpeta.
+3. NutiFit guarda allí un archivo `NutiFit Backup XXXX.json` y lo actualiza solo cada vez que sales de la app.
 
-## Problemas frecuentes
+NutiFit **no permite** usar como copia de seguridad la carpeta compartida ni una carpeta dentro de ella, para que tu diario no se comparta nunca.
 
-| Síntoma | Causa probable | Solución |
-|---|---|---|
-| El enlace abre iCloud.com o no hace nada | NutiFit no está instalado en ese iPhone, o está compilado sin iCloud | Instala NutiFit con iCloud activado y vuelve a abrir el enlace. |
-| "This invitation isn't for NutiFit's recipe library" | Las dos instalaciones usan identificadores distintos | Compila ambas desde el mismo proyecto con el mismo `NUTIFIT_BUNDLE_ID`. |
-| El participante no puede editar | Se compartió con permiso *Solo ver* | Propietario → *Manage Sharing…* → cambia el permiso. |
-| No aparecen cambios | Sin conexión, o iCloud no activo para NutiFit | Revisa la conexión y *Ajustes → [nombre] → iCloud*. Pulsa *Sync Now*. |
-| Instalada por TestFlight y no comparte | Esquema no desplegado a Production | Ver [CLOUDKIT.md](CLOUDKIT.md#entornos-development-y-production). |
+## Cómo funciona la sincronización
+
+- NutiFit sincroniza al abrirse, cada 30 segundos mientras está abierta, tras cada cambio en una receta y al salir.
+- Cada iPhone escribe solo en su propia subcarpeta (`devices/<id>/`), así iCloud Drive nunca tiene dos iPhone modificando el mismo archivo.
+- **Sin conexión** todo funciona; iCloud Drive sube los archivos cuando vuelve la conexión.
+- **Si los dos editáis la misma receta a la vez** (por ejemplo, uno sin conexión): se queda la edición más reciente y la otra se guarda como receta aparte, "… (conflicted copy)". No se pierde nada; borrad la que sobre.
+- **Si uno borra una receta mientras el otro la edita**: gana la edición, para no perder trabajo.
+- iCloud Drive suele tardar entre unos segundos y un par de minutos en llevar los cambios al otro iPhone. *Sync Now* fuerza una comprobación inmediata.
+
+**No edites ni borres a mano** los archivos de la carpeta compartida.
+
+## Qué pasa si…
+
+| Situación | Resultado |
+|---|---|
+| Borro NutiFit o cambio de iPhone | Instala NutiFit, conecta la misma carpeta compartida (vuelven todas las recetas) y en *Backup → Restore from Backup…* elige tu archivo de copia (vuelven perfiles, diario, agua, objetivos y favoritos). |
+| La firma de 7 días caduca | La app no abre hasta renovar en AltStore; no se pierde nada. |
+| Mi padre deja de compartir la carpeta, o la carpeta se borra | *Shared Library* muestra un aviso. Las recetas siguen en cada iPhone; conectad una carpeta nueva y se vuelven a copiar. |
+| Desconecto la biblioteca | Las recetas siguen en el iPhone, pero los cambios ya no llegan al otro. |
+| iCloud Drive lleno | Aparece un aviso; los datos siguen en el iPhone. |
+
+## Privacidad
+
+- La carpeta compartida solo contiene recetas (JSON). Una prueba automatizada (`testDiaryDataNeverReachesTheFolder`) comprueba que ningún dato del diario llega a ella.
+- La copia de seguridad está en **tu** iCloud Drive, en una carpeta que no compartes.
+- Además, si tienes activada la copia de seguridad de iCloud del propio iPhone, también incluye los datos de NutiFit.
