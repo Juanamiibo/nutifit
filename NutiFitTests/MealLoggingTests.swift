@@ -5,11 +5,14 @@ import SwiftData
 /// Iteration 1: logging a meal item by item, and "Recent" foods.
 @MainActor
 final class MealLoggingTests: XCTestCase {
+    // The container must be kept alive: a ModelContext doesn't retain it.
+    private var container: ModelContainer!
     private var context: ModelContext!
     private var profileID: UUID!
 
     override func setUp() async throws {
-        context = try ModelContainerFactory.makeTemporary().mainContext
+        container = try ModelContainerFactory.makeTemporary()
+        context = container.mainContext
         profileID = try ProfileRepository(context: context).create(name: "Juan").id
     }
 
