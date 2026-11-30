@@ -2,9 +2,17 @@ import SwiftUI
 import SwiftData
 import Charts
 
-enum HomeSheet: String, Identifiable {
-    case logFood, logWater, newRecipe, importRecipe
-    var id: String { rawValue }
+enum HomeSheet: Identifiable {
+    case logMeal(MealType), logWater, newRecipe, importRecipe
+
+    var id: String {
+        switch self {
+        case .logMeal(let meal): return "meal-\(meal.rawValue)"
+        case .logWater: return "water"
+        case .newRecipe: return "new-recipe"
+        case .importRecipe: return "import"
+        }
+    }
 }
 
 extension MealType {
@@ -19,6 +27,8 @@ extension MealType {
     }
 }
 
+/// Home is action-first (docs/ITERACIONES.md, iteration 1): today's totals and the
+/// four "log a meal" buttons are visible without scrolling; trends come after.
 struct HomeView: View {
     let profile: Profile
     @Environment(ErrorCenter.self) private var errors
@@ -59,10 +69,8 @@ struct HomeView: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: Theme.spacing) {
-                    CaloriesSummaryCard(consumed: totals.energyKcal, target: profile.target(for: .energy), hasIncompleteEntries: hasIncompleteEntries)
-                    MacrosCard(totals: totals, profile: profile)
-                    TodayVersusTargetsChart(totals: totals, profile: profile)
-                    WeekCaloriesChart(series: weekSeries, target: profile.target(for: .energy))
+                    TodaySummaryCard(totals: totals, profile: profile, hasIncompleteEntries: hasIncompleteEntries)
+                    LogMealCard(entries: todayEntries) { sheet = .logMeal($0) }
                     if profile.waterTrackingEnabled {
                         WaterCard(total: waterTotal, target: profile.waterTargetMl) { amount in
                             errors.attempt("Log water") {
@@ -72,8 +80,13 @@ struct HomeView: View {
                             sheet = .logWater
                         }
                     }
-                    TodayMealsCard(entries: todayEntries)
-                    QuickActions(waterEnabled: profile.waterTrackingEnabled) { sheet = $0 }
+                    TodayMealsCard(entries: todayEntries) { sheet = .logMeal($0) }
+                    Text("Trends")
+                        .font(.title3.bold())
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.top, 8)
+                    TodayVersusTargetsChart(totals: totals, profile: profile)
+                    WeekCaloriesChart(series: weekSeries, target: profile.target(for: .energy))
                     TargetsDisclaimer()
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
@@ -83,15 +96,24 @@ struct HomeView: View {
             .navigationTitle("Hi, \(profile.name)")
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Text(Date(), format: .dateTime.weekday(.wide).day().month(.abbreviated))
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                    Menu {
+                        Button { sheet = .logMeal(.suggested(for: Date())) } label: { Label("Log Food", systemImage: "fork.knife") }
+                        if profile.waterTrackingEnabled {
+                            Button { sheet = .logWater } label: { Label("Log Water", systemImage: "drop.fill") }
+                        }
+                        Divider()
+                        Button { sheet = .newRecipe } label: { Label("New Recipe", systemImage: "square.and.pencil") }
+                        Button { sheet = .importRecipe } label: { Label("Import Recipe", systemImage: "square.and.arrow.down") }
+                    } label: {
+                        Image(systemName: "plus.circle.fill").font(.title2)
+                    }
+                    .accessibilityLabel("Add")
                 }
             }
             .sheet(item: $sheet) { sheet in
                 switch sheet {
-                case .logFood:
-                    LogFoodView(profile: profile, meal: .suggested(for: Date()), date: Date())
+                case .logMeal(let meal):
+                    MealLoggerView(profile: profile, meal: meal, date: Date())
                 case .logWater:
                     WaterEntrySheet(profile: profile, date: Date())
                 case .newRecipe:
@@ -106,49 +128,42 @@ struct HomeView: View {
 
 // MARK: - Cards
 
-private struct CaloriesSummaryCard: View {
-    var consumed: Double
-    var target: Double?
+/// Compact "Today": calories ring and the three macros, in one card.
+private struct TodaySummaryCard: View {
+    var totals: Macros
+    var profile: Profile
     var hasIncompleteEntries: Bool
 
-    private var progress: TargetProgress { TargetProgress(consumed: consumed, target: target) }
+    private var energy: TargetProgress { TargetProgress(consumed: totals.energyKcal, target: profile.target(for: .energy)) }
+
+    private var energyAccessibilityValue: String {
+        if let target = energy.target {
+            return "\(Nutrient.energy.format(totals.energyKcal)) of \(Nutrient.energy.format(target))"
+        }
+        return Nutrient.energy.format(totals.energyKcal)
+    }
 
     var body: some View {
-        Card(title: "Calories", systemImage: Nutrient.energy.systemImage, tint: Nutrient.energy.color) {
-            HStack(spacing: 20) {
+        Card {
+            HStack(alignment: .center, spacing: 16) {
                 ZStack {
-                    ProgressRing(progress: progress.fraction, color: Nutrient.energy.color, lineWidth: 14)
+                    ProgressRing(progress: energy.fraction, color: Nutrient.energy.color, lineWidth: 10)
                     VStack(spacing: 0) {
-                        Text(Nutrient.energy.format(consumed, withUnit: false))
-                            .font(.title2.bold().monospacedDigit())
-                        Text("kcal").font(.caption).foregroundStyle(.secondary)
+                        Text(Nutrient.energy.format(totals.energyKcal, withUnit: false))
+                            .font(.headline.monospacedDigit())
+                        Text(energy.target.map { "of \(Nutrient.energy.format($0, withUnit: false))" } ?? "kcal")
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
                     }
                 }
-                .frame(width: 112, height: 112)
+                .frame(width: 86, height: 86)
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel("Calories logged today")
-                .accessibilityValue(accessibilityValue)
+                .accessibilityLabel("Calories today")
+                .accessibilityValue(energyAccessibilityValue)
 
-                VStack(alignment: .leading, spacing: 6) {
-                    if let target = progress.target, let fraction = progress.fraction {
-                        Text("of \(Nutrient.energy.format(target)) target")
-                            .font(.subheadline)
-                        Text(fraction.formatted(.percent.precision(.fractionLength(0))))
-                            .font(.title3.weight(.semibold).monospacedDigit())
-                            .foregroundStyle(Nutrient.energy.color)
-                        if let difference = progress.difference {
-                            Text(difference >= 0
-                                 ? "\(Nutrient.energy.format(difference)) to target"
-                                 : "\(Nutrient.energy.format(-difference)) above target")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
-                    } else {
-                        Text("No calorie target set")
-                            .font(.subheadline)
-                        Text("Add your own target in Profile → Goals & Targets.")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
+                VStack(spacing: 8) {
+                    ForEach(Nutrient.macros) { nutrient in
+                        NutrientProgressRow(nutrient: nutrient, consumed: nutrient.value(in: totals), target: profile.target(for: nutrient))
                     }
                 }
             }
@@ -159,25 +174,66 @@ private struct CaloriesSummaryCard: View {
             }
         }
     }
+}
 
-    private var accessibilityValue: String {
-        if let target = progress.target {
-            return "\(Nutrient.energy.format(consumed)) of \(Nutrient.energy.format(target))"
+/// The main action: four big buttons, one per meal. The meal for the current time is highlighted.
+private struct LogMealCard: View {
+    var entries: [DiaryEntry]
+    var onLog: (MealType) -> Void
+
+    private func detail(for meal: MealType) -> String {
+        let items = entries.filter { $0.meal == meal }
+        guard !items.isEmpty else { return "Add" }
+        return Nutrient.energy.format(items.reduce(0) { $0 + $1.energyKcal })
+    }
+
+    var body: some View {
+        let suggested = MealType.suggested(for: Date())
+        Card(title: "Log a Meal", systemImage: "fork.knife", tint: .primary) {
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
+                ForEach(MealType.allCases) { meal in
+                    MealButton(meal: meal, detail: detail(for: meal), isSuggested: meal == suggested) { onLog(meal) }
+                }
+            }
         }
-        return Nutrient.energy.format(consumed)
     }
 }
 
-private struct MacrosCard: View {
-    var totals: Macros
-    var profile: Profile
+private struct MealButton: View {
+    var meal: MealType
+    var detail: String
+    var isSuggested: Bool
+    var action: () -> Void
 
     var body: some View {
-        Card(title: "Macronutrients", systemImage: "chart.bar.fill", tint: .primary) {
-            ForEach(Nutrient.macros) { nutrient in
-                NutrientProgressRow(nutrient: nutrient, consumed: nutrient.value(in: totals), target: profile.target(for: nutrient))
+        Button(action: action) {
+            HStack(spacing: 10) {
+                Image(systemName: meal.systemImage)
+                    .font(.title3)
+                    .frame(width: 28)
+                VStack(alignment: .leading, spacing: 1) {
+                    HStack(spacing: 4) {
+                        Text(meal.label).font(.subheadline.weight(.semibold))
+                        if isSuggested {
+                            Text("Now")
+                                .font(.caption2.weight(.bold))
+                                .padding(.horizontal, 5)
+                                .padding(.vertical, 1)
+                                .background(Color.white.opacity(0.25), in: Capsule())
+                        }
+                    }
+                    Text(detail).font(.caption).opacity(0.85).monospacedDigit()
+                }
+                Spacer(minLength: 0)
             }
+            .padding(.horizontal, 12)
+            .frame(maxWidth: .infinity, minHeight: 58)
+            .foregroundStyle(isSuggested ? Color.white : Color.primary)
+            .background(isSuggested ? Color.accentColor : Color(.tertiarySystemFill),
+                        in: RoundedRectangle(cornerRadius: 14, style: .continuous))
         }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Log \(meal.label), \(detail)")
     }
 }
 
@@ -328,68 +384,48 @@ struct NutrientlessProgress: View {
     }
 }
 
+/// What was eaten today, per meal. Tapping a meal reopens it to add more.
 private struct TodayMealsCard: View {
     var entries: [DiaryEntry]
+    var onOpen: (MealType) -> Void
 
     var body: some View {
-        Card(title: "Today’s Meals", systemImage: "fork.knife", tint: .primary) {
-            if entries.isEmpty {
-                Text("Nothing logged yet today.")
-                    .foregroundStyle(.secondary)
-            } else {
+        if !entries.isEmpty {
+            Card(title: "Eaten Today", systemImage: "list.bullet", tint: .primary) {
                 ForEach(MealType.allCases) { meal in
                     let items = entries.filter { $0.meal == meal }
                     if !items.isEmpty {
-                        VStack(alignment: .leading, spacing: 4) {
-                            HStack {
-                                Label(meal.label, systemImage: meal.systemImage).font(.subheadline.weight(.semibold))
-                                Spacer()
-                                Text(Nutrient.energy.format(items.reduce(0) { $0 + $1.energyKcal }))
-                                    .font(.subheadline.monospacedDigit())
-                                    .foregroundStyle(.secondary)
-                            }
-                            ForEach(items) { entry in
+                        Button { onOpen(meal) } label: {
+                            VStack(alignment: .leading, spacing: 4) {
                                 HStack {
-                                    Text(entry.name).lineLimit(1)
-                                    if entry.status != .complete {
-                                        Image(systemName: entry.status.systemImage)
-                                            .foregroundStyle(entry.status.color)
-                                            .accessibilityLabel(entry.status.label)
-                                    }
+                                    Label(meal.label, systemImage: meal.systemImage).font(.subheadline.weight(.semibold))
                                     Spacer()
-                                    Text(entry.amountDescription).foregroundStyle(.secondary)
+                                    Text(Nutrient.energy.format(items.reduce(0) { $0 + $1.energyKcal }))
+                                        .font(.subheadline.monospacedDigit())
+                                        .foregroundStyle(.secondary)
+                                    Image(systemName: "chevron.right").font(.caption).foregroundStyle(.tertiary)
                                 }
-                                .font(.footnote)
+                                ForEach(items) { entry in
+                                    HStack {
+                                        Text(entry.name).lineLimit(1)
+                                        if entry.status != .complete {
+                                            Image(systemName: entry.status.systemImage)
+                                                .foregroundStyle(entry.status.color)
+                                                .accessibilityLabel(entry.status.label)
+                                        }
+                                        Spacer()
+                                        Text(entry.amountDescription).foregroundStyle(.secondary)
+                                    }
+                                    .font(.footnote)
+                                }
                             }
+                            .padding(.vertical, 2)
+                            .contentShape(Rectangle())
                         }
-                        .padding(.vertical, 2)
+                        .buttonStyle(.plain)
                     }
                 }
             }
         }
-    }
-}
-
-private struct QuickActions: View {
-    var waterEnabled: Bool
-    var action: (HomeSheet) -> Void
-
-    var body: some View {
-        LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
-            button("Log Food", "plus.circle.fill", .orange, .logFood)
-            if waterEnabled { button("Log Water", "drop.fill", Theme.water, .logWater) }
-            button("New Recipe", "square.and.pencil", .green, .newRecipe)
-            button("Import Recipe", "square.and.arrow.down", .blue, .importRecipe)
-        }
-    }
-
-    private func button(_ title: String, _ image: String, _ color: Color, _ sheet: HomeSheet) -> some View {
-        Button { action(sheet) } label: {
-            Label(title, systemImage: image)
-                .font(.subheadline.weight(.semibold))
-                .frame(maxWidth: .infinity, minHeight: 44)
-        }
-        .buttonStyle(.bordered)
-        .tint(color)
     }
 }

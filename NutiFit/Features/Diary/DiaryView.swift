@@ -169,7 +169,7 @@ struct DailyDiaryView: View {
         }
         .sheet(item: $sheet) { sheet in
             switch sheet {
-            case .log(let meal): LogFoodView(profile: profile, meal: meal, date: loggingDate)
+            case .log(let meal): MealLoggerView(profile: profile, meal: meal, date: date)
             case .edit(let entry): EditEntrySheet(entry: entry)
             case .water: WaterEntrySheet(profile: profile, date: date)
             }

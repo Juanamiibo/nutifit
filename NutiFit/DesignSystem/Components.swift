@@ -186,10 +186,18 @@ struct DecimalField: View {
     @Binding var value: Double?
     var unit: String?
     var prompt: String = "—"
+    /// Focus the field (and show the keypad) as soon as it appears.
+    var autoFocus = false
     @State private var text = ""
     @FocusState private var isFocused: Bool
 
     private static let style = FloatingPointFormatStyle<Double>.number.precision(.fractionLength(0...2)).grouping(.never)
+
+    private static func parse(_ text: String) -> Double? {
+        let trimmed = text.trimmingCharacters(in: .whitespaces)
+        guard !trimmed.isEmpty, let parsed = try? style.parseStrategy.parse(trimmed), parsed.isFinite else { return nil }
+        return min(max(parsed, 0), 1_000_000)
+    }
 
     var body: some View {
         LabeledContent {
@@ -200,11 +208,10 @@ struct DecimalField: View {
                     .frame(maxWidth: 120)
                     .focused($isFocused)
                     .onChange(of: text) { _, newText in
-                        let trimmed = newText.trimmingCharacters(in: .whitespaces)
-                        if trimmed.isEmpty {
+                        if newText.trimmingCharacters(in: .whitespaces).isEmpty {
                             value = nil
-                        } else if let parsed = try? Self.style.parseStrategy.parse(trimmed), parsed.isFinite {
-                            value = min(max(parsed, 0), 1_000_000)
+                        } else if let parsed = Self.parse(newText) {
+                            value = parsed
                         }
                     }
                 if let unit {
@@ -214,10 +221,19 @@ struct DecimalField: View {
         } label: {
             Text(title)
         }
-        .onAppear { text = value.map { $0.formatted(Self.style) } ?? "" }
+        .onAppear {
+            text = value.map { $0.formatted(Self.style) } ?? ""
+            if autoFocus {
+                // Sheets finish their presentation animation before accepting focus.
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { isFocused = true }
+            }
+        }
         .onChange(of: value) { _, newValue in
-            // External changes (chips, "Use These Values") refresh the text.
-            if !isFocused { text = newValue.map { $0.formatted(Self.style) } ?? "" }
+            // External changes (quick-value chips, "Use These Values") refresh the text,
+            // but typing "1." must not be reformatted to "1" while the user types.
+            if Self.parse(text) != newValue {
+                text = newValue.map { $0.formatted(Self.style) } ?? ""
+            }
         }
     }
 }

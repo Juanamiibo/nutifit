@@ -66,8 +66,22 @@ final class OpenFoodFactsTests: XCTestCase {
         XCTAssertEqual(juice.per100.carbohydrates, 10.4, accuracy: 1e-9)
     }
 
+    func testSearchServiceHitsFormat() throws {
+        // Shape returned by search.openfoodfacts.org: "hits", brands as an array.
+        let json = """
+        {"hits":[{"code":"8480000123456","product_name":"Arroz basmati","brands":["Hacendado","Mercadona"],
+          "nutriments":{"energy-kcal_100g":351.3,"proteins_100g":8.1,"carbohydrates_100g":77.2,"fat_100g":0.9}},
+          {"code":"1","product_name":"Sin datos","nutriments":{"energy-kcal_100g":100}}],"count":2}
+        """
+        let foods = try OpenFoodFacts.parseSearch(Data(json.utf8))
+        XCTAssertEqual(foods.map(\.name), ["Arroz basmati"])
+        XCTAssertEqual(foods.first?.brand, "Hacendado")
+        XCTAssertEqual(foods.first?.per100.energyKcal ?? 0, 351.3, accuracy: 1e-9)
+    }
+
     func testURLs() {
-        XCTAssertTrue(OpenFoodFacts.searchURL(query: "yogur griego")!.absoluteString.contains("search_terms=yogur%20griego"))
+        XCTAssertTrue(OpenFoodFacts.searchURL(query: "yogur griego")!.absoluteString.hasPrefix("https://search.openfoodfacts.org/search?q=yogur%20griego"))
+        XCTAssertTrue(OpenFoodFacts.legacySearchURL(query: "yogur griego")!.absoluteString.contains("search_terms=yogur%20griego"))
         XCTAssertEqual(OpenFoodFacts.productURL(barcode: "84 100")?.path, "/api/v2/product/84100.json")
         XCTAssertNil(OpenFoodFacts.productURL(barcode: "abc"))
     }

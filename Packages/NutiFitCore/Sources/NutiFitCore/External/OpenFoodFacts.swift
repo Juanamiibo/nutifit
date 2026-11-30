@@ -9,7 +9,21 @@ public enum OpenFoodFacts {
 
     public static let fields = "code,product_name,product_name_en,product_name_es,generic_name,brands,nutriments,serving_quantity,serving_quantity_unit,product_quantity_unit,quantity,nutrition_data_per"
 
+    /// Primary search: Open Food Facts' search service ("search-a-licious"). Fast and
+    /// meant for full-text queries. Returns `{"hits": [...]}`.
     public static func searchURL(query: String, pageSize: Int = 20) -> URL? {
+        var components = URLComponents(string: "https://search.openfoodfacts.org/search")
+        components?.queryItems = [
+            URLQueryItem(name: "q", value: query),
+            URLQueryItem(name: "page_size", value: String(pageSize)),
+            URLQueryItem(name: "langs", value: "es,en"),
+            URLQueryItem(name: "fields", value: fields)
+        ]
+        return components?.url
+    }
+
+    /// Fallback: the classic search endpoint (slower, rate limited). Returns `{"products": [...]}`.
+    public static func legacySearchURL(query: String, pageSize: Int = 20) -> URL? {
         var components = URLComponents(string: "https://world.openfoodfacts.org/cgi/search.pl")
         components?.queryItems = [
             URLQueryItem(name: "search_terms", value: query),
@@ -34,7 +48,8 @@ public enum OpenFoodFacts {
 
     public static func parseSearch(_ data: Data, retrievedAt: Date = Date()) throws -> [FoodItem] {
         guard let json = try JSONSerialization.jsonObject(with: data) as? [String: Any] else { throw ParseError.invalidJSON }
-        let products = json["products"] as? [[String: Any]] ?? []
+        // Legacy search returns "products"; the search service returns "hits".
+        let products = (json["products"] ?? json["hits"]) as? [[String: Any]] ?? []
         return products.compactMap { food(from: $0, retrievedAt: retrievedAt) }
     }
 
@@ -96,6 +111,7 @@ public enum OpenFoodFacts {
 
     private static func string(_ value: Any?) -> String? {
         if let text = value as? String { return text }
+        if let array = value as? [Any] { return array.lazy.compactMap { $0 as? String }.first }   // search service: brands is an array
         if let number = value as? NSNumber { return number.stringValue }
         return nil
     }

@@ -172,6 +172,42 @@ struct DiaryRepository {
         return Macros.sum(entries(profileID: profileID, in: interval).map(\.macros))
     }
 
+    /// Something this profile logged recently, with the amount used last time,
+    /// so it can be logged again in one or two taps.
+    struct RecentItem: Identifiable {
+        var item: LoggedItem
+        var name: String
+        var quantity: Double
+        var unit: MeasurementUnit
+        var lastMacros: Macros
+        var id: String
+    }
+
+    /// Distinct items logged by this profile, most recent first.
+    func recentItems(profileID: UUID, limit: Int = 15) -> [RecentItem] {
+        var descriptor = FetchDescriptor<DiaryEntry>(
+            predicate: #Predicate { $0.profileID == profileID },
+            sortBy: [SortDescriptor(\.loggedAt, order: .reverse)]
+        )
+        descriptor.fetchLimit = 300
+        var seen = Set<String>()
+        var result: [RecentItem] = []
+        for entry in (try? context.fetch(descriptor)) ?? [] {
+            guard let item = entry.item else { continue }
+            let key: String
+            switch item {
+            case .food(let food): key = "food:" + food.id
+            case .recipe(let snapshot): key = "recipe:" + snapshot.recipeID.uuidString
+            case .customMeal(let id, _, _): key = "meal:" + id.uuidString
+            case .quickAdd: key = "quick:" + entry.name.lowercased()
+            }
+            guard seen.insert(key).inserted else { continue }
+            result.append(RecentItem(item: item, name: entry.name, quantity: entry.quantity, unit: entry.unit, lastMacros: entry.macros, id: key))
+            if result.count == limit { break }
+        }
+        return result
+    }
+
     func series(profileID: UUID, in interval: DateInterval) -> [DaySummary] {
         let items = entries(profileID: profileID, in: interval).map { LoggedNutrition(date: $0.loggedAt, macros: $0.macros, status: $0.status) }
         let waterItems = water(profileID: profileID, in: interval).map { (date: $0.loggedAt, milliliters: $0.milliliters) }

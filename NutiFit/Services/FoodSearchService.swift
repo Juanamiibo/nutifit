@@ -8,9 +8,24 @@ struct OpenFoodFactsClient {
     /// Open Food Facts asks API users to identify their app in the User-Agent.
     private static let userAgent = "NutiFit/1.0 (iOS; personal nutrition app)"
 
+    /// Uses Open Food Facts' fast search service; if it fails or finds nothing,
+    /// tries the classic search endpoint once.
     func search(_ query: String) async throws -> [FoodItem] {
-        guard let url = OpenFoodFacts.searchURL(query: query) else { return [] }
-        return try OpenFoodFacts.parseSearch(try await get(url))
+        var firstError: Error?
+        if let url = OpenFoodFacts.searchURL(query: query) {
+            do {
+                let foods = try OpenFoodFacts.parseSearch(try await get(url))
+                if !foods.isEmpty { return foods }
+            } catch {
+                firstError = error
+            }
+        }
+        guard let legacy = OpenFoodFacts.legacySearchURL(query: query) else { return [] }
+        do {
+            return try OpenFoodFacts.parseSearch(try await get(legacy))
+        } catch {
+            throw firstError ?? error
+        }
     }
 
     func product(barcode: String) async throws -> FoodItem? {
@@ -19,7 +34,7 @@ struct OpenFoodFactsClient {
     }
 
     private func get(_ url: URL) async throws -> Data {
-        var request = URLRequest(url: url, timeoutInterval: 15)
+        var request = URLRequest(url: url, timeoutInterval: 10)
         request.setValue(Self.userAgent, forHTTPHeaderField: "User-Agent")
         let (data, response) = try await session.data(for: request)
         guard let http = response as? HTTPURLResponse else { throw AppError.network("Unexpected response from Open Food Facts.") }
