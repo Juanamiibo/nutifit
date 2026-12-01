@@ -107,8 +107,10 @@ struct RecipeEditorView: View {
                             .clipped()
                             .listRowInsets(EdgeInsets())
                     }
+                    // The label closure is @Sendable: compute its text outside.
+                    let photoLabel = form.imageData == nil ? "Add Photo" : "Change Photo"
                     PhotosPicker(selection: $photoItem, matching: .images) {
-                        Label(form.imageData == nil ? "Add Photo" : "Change Photo", systemImage: "photo")
+                        Label(photoLabel, systemImage: "photo")
                     }
                     if form.imageData != nil {
                         Button("Remove Photo", role: .destructive) {
