@@ -54,19 +54,28 @@ struct PersistenceTests {
         #expect(FileManager.default.fileExists(atPath: libraryURL.path(percentEncoded: false)))
         #expect(FileManager.default.fileExists(atPath: privateURL.path(percentEncoded: false)))
 
-        // Opening only the library file must find the recipe and no personal data model at all.
-        let libraryOnly = try ModelContainer(
-            for: Schema(PersistenceController.libraryModels),
-            configurations: [ModelConfiguration(
-                PersistenceController.libraryStoreName,
-                schema: Schema(PersistenceController.libraryModels),
-                url: libraryURL,
-                allowsSave: false,
-                cloudKitDatabase: .none
-            )]
-        )
-        #expect(try libraryOnly.mainContext.fetch(FetchDescriptor<Recipe>()).map(\.title) == ["Lentil stew"])
-        #expect(!libraryOnly.schema.entities.contains { $0.name == "Profile" || $0.name == "DiaryEntry" || $0.name == "WaterEntry" })
+        // SQLite keeps each table's CREATE statement as plain text in the file (or in
+        // its write-ahead log before a checkpoint). The library file must contain the
+        // recipe table and no personal table; the private file the opposite.
+        let library = try sqliteText(at: libraryURL)
+        let personal = try sqliteText(at: privateURL)
+        #expect(library.contains("ZRECIPE"))
+        for table in ["ZPROFILE", "ZDIARYENTRY", "ZWATERENTRY"] {
+            #expect(!library.contains(table), "Library.store must not contain \(table)")
+            #expect(personal.contains(table), "Private.store must contain \(table)")
+        }
+        #expect(!personal.contains("ZRECIPE"))
+    }
+
+    /// The bytes of a SQLite store and its write-ahead log, as ASCII text
+    /// (non-ASCII bytes become replacement characters).
+    private func sqliteText(at url: URL) throws -> String {
+        var data = try Data(contentsOf: url)
+        let wal = URL(fileURLWithPath: url.path(percentEncoded: false) + "-wal")
+        if let walData = try? Data(contentsOf: wal) {
+            data.append(walData)
+        }
+        return String(decoding: data, as: Unicode.ASCII.self)
     }
 }
 #endif
