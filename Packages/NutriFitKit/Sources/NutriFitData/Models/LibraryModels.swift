@@ -1,6 +1,7 @@
 #if canImport(SwiftData)
 import Foundation
 import SwiftData
+import NutriFitCore
 
 // MARK: - Shared library store
 //
@@ -8,27 +9,153 @@ import SwiftData
 // data that will ever be shared between the two Apple accounts (Phase 9).
 // Nothing here may reference a profile.
 //
-// Phase 1 defines the identity and bookkeeping fields. Phase 2 adds the full recipe
-// content (description, ingredients, servings, categories, favourites, ...).
-//
 // All properties have default values and there are no unique constraints, so the
-// model stays compatible with CloudKit-backed storage later.
+// model stays compatible with CloudKit-backed storage.
+//
+// Schema rule (data is in real use from Phase 2 on): only *additive* changes —
+// new properties with a default value or optional, or new models. Anything else
+// requires a VersionedSchema migration plan.
 
 @Model
 public final class Recipe {
     /// Stable identifier, also used to match the recipe across devices.
     public var id: UUID = UUID()
     public var title: String = ""
+    /// The recipe's description ("description" is reserved by Swift).
+    public var summary: String = ""
+    /// `RecipeCategory.rawValue`.
+    public var categoryRaw: String = RecipeCategory.meals.rawValue
+    /// `MealType.rawValue`, or nil if not set.
+    public var mealTypeRaw: String?
+    public var servings: Int = 1
+    public var prepMinutes: Int?
+    public var instructions: String = ""
+    /// Nutrition as entered; all four nil when unknown. See `RecipeNutrition`.
+    public var energyKcal: Double?
+    public var protein: Double?
+    public var carbohydrates: Double?
+    public var fat: Double?
+    /// `NutritionBasis.rawValue` of the four values above.
+    public var nutritionBasisRaw: String = NutritionBasis.perServing.rawValue
+    /// Original source: a link or a free-text reference.
+    public var source: String = ""
     public var notes: String = ""
+    public var isFavorite: Bool = false
+    @Attribute(.externalStorage) public var imageData: Data?
+    @Relationship(deleteRule: .cascade, inverse: \RecipeIngredient.recipe)
+    public var ingredients: [RecipeIngredient]? = []
     public var createdAt: Date = Date()
     public var updatedAt: Date = Date()
 
-    public init(id: UUID = UUID(), title: String, notes: String = "", createdAt: Date = Date()) {
+    public init(id: UUID = UUID(), title: String = "", createdAt: Date = Date()) {
         self.id = id
         self.title = title
-        self.notes = notes
         self.createdAt = createdAt
         self.updatedAt = createdAt
+    }
+
+    public var category: RecipeCategory {
+        RecipeCategory(rawValue: categoryRaw) ?? .meals
+    }
+
+    public var mealType: MealType? {
+        mealTypeRaw.flatMap(MealType.init(rawValue:))
+    }
+
+    public var nutrition: RecipeNutrition? {
+        guard let energyKcal, let protein, let carbohydrates, let fat else {
+            return nil
+        }
+        return RecipeNutrition(
+            values: Nutrients(energyKcal: energyKcal, protein: protein, carbohydrates: carbohydrates, fat: fat),
+            basis: NutritionBasis(rawValue: nutritionBasisRaw) ?? .perServing
+        )
+    }
+
+    /// Ingredients in the order they were written.
+    public var sortedIngredients: [RecipeIngredient] {
+        (ingredients ?? []).sorted { $0.position < $1.position }
+    }
+
+    public var ingredientLines: [IngredientLine] {
+        sortedIngredients.map(\.line)
+    }
+
+    public var facts: RecipeFacts {
+        RecipeFacts(
+            id: id,
+            title: title,
+            summary: summary,
+            ingredientNames: sortedIngredients.map(\.name),
+            category: category,
+            mealType: mealType,
+            isFavorite: isFavorite,
+            servings: servings,
+            prepMinutes: prepMinutes,
+            nutrition: nutrition
+        )
+    }
+
+    /// The editable content, to prefill the editor.
+    public var draft: RecipeDraft {
+        RecipeDraft(
+            title: title,
+            summary: summary,
+            category: category,
+            mealType: mealType,
+            servings: servings,
+            prepMinutes: prepMinutes,
+            ingredients: ingredientLines,
+            instructions: instructions,
+            nutrition: nutrition,
+            source: source,
+            notes: notes,
+            isFavorite: isFavorite,
+            imageData: imageData
+        )
+    }
+
+    /// Copies every field except ingredients (handled by `RecipeStore`).
+    func apply(_ draft: RecipeDraft) {
+        title = draft.title
+        summary = draft.summary
+        categoryRaw = draft.category.rawValue
+        mealTypeRaw = draft.mealType?.rawValue
+        servings = draft.servings
+        prepMinutes = draft.prepMinutes
+        instructions = draft.instructions
+        energyKcal = draft.nutrition?.values.energyKcal
+        protein = draft.nutrition?.values.protein
+        carbohydrates = draft.nutrition?.values.carbohydrates
+        fat = draft.nutrition?.values.fat
+        nutritionBasisRaw = (draft.nutrition?.basis ?? .perServing).rawValue
+        source = draft.source
+        notes = draft.notes
+        isFavorite = draft.isFavorite
+        imageData = draft.imageData
+    }
+}
+
+/// One ingredient line of a recipe. Phase 3 adds the link to a food and its nutrition.
+@Model
+public final class RecipeIngredient {
+    public var id: UUID = UUID()
+    /// Order within the recipe (0 = first).
+    public var position: Int = 0
+    public var quantity: Double?
+    public var unit: String?
+    public var name: String = ""
+    public var recipe: Recipe?
+
+    public init(line: IngredientLine, position: Int) {
+        self.quantity = line.quantity
+        self.unit = line.unit
+        self.name = line.name
+        self.position = position
+    }
+
+    public var line: IngredientLine {
+        IngredientLine(quantity: quantity, unit: unit, name: name)
     }
 }
 #endif

@@ -142,18 +142,18 @@ struct CRUDTests {
         let stack = try TestStack()
         let recipes = RecipeStore(context: stack.context)
 
-        let stew = try recipes.create(title: "Lentil stew", notes: "Family recipe")
-        try recipes.create(title: "apple pie")
+        let stew = try recipes.create(RecipeDraft(title: "Lentil stew", notes: "Family recipe"))
+        try recipes.create(RecipeDraft(title: "apple pie"))
         #expect(try recipes.allRecipes().map(\.title) == ["apple pie", "Lentil stew"])
 
-        try recipes.update(stew, title: "Lentil stew with chorizo", notes: "")
+        try recipes.update(stew, with: RecipeDraft(title: "Lentil stew with chorizo", notes: ""))
         #expect(try recipes.recipe(id: stew.id)?.title == "Lentil stew with chorizo")
         #expect(stew.updatedAt >= stew.createdAt)
 
         try recipes.delete(stew)
         #expect(try recipes.count() == 1)
         #expect(throws: NutriFitError.notFound(item: "recipe")) { try recipes.delete(stew) }
-        #expect(throws: NutriFitError.self) { try recipes.create(title: "  ") }
+        #expect(throws: NutriFitError.self) { try recipes.create(RecipeDraft(title: "  ")) }
     }
 }
 #endif

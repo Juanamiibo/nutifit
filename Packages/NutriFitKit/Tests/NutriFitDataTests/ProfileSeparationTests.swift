@@ -76,7 +76,7 @@ struct ProfileSeparationTests {
         try f.juanWater.add(milliliters: 250, on: day)
         try f.dadDiary.add(name: "Dad lunch", mealType: .lunch, nutrients: meal, on: day)
         try f.dadWater.add(milliliters: 500, on: day)
-        try RecipeStore(context: f.stack.context).create(title: "Shared stew")
+        try RecipeStore(context: f.stack.context).create(RecipeDraft(title: "Shared stew"))
 
         let juanID = f.juan.id
         try ProfileStore(context: f.stack.context).delete(f.juan)
@@ -97,7 +97,7 @@ struct ProfileSeparationTests {
         // The library has no owner: both profiles see the same recipes.
         let f = try makeFixture()
         let recipes = RecipeStore(context: f.stack.context)
-        try recipes.create(title: "Shared stew")
+        try recipes.create(RecipeDraft(title: "Shared stew"))
         #expect(try recipes.allRecipes().count == 1)
     }
 }

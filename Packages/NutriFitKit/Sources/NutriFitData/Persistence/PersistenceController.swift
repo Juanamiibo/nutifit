@@ -8,7 +8,7 @@ import SwiftData
 ///
 /// | Store           | Models                          | Shared with the other account |
 /// |-----------------|---------------------------------|-------------------------------|
-/// | `Library.store` | `Recipe`                        | Yes (Phase 9)                 |
+/// | `Library.store` | `Recipe`, `RecipeIngredient`    | Yes (Phase 9)                 |
 /// | `Private.store` | `Profile`, `DiaryEntry`, `WaterEntry` | Never                   |
 ///
 /// Keeping them in separate files means the sharing and backup mechanisms added
@@ -26,7 +26,7 @@ public enum PersistenceController {
     public static let privateStoreName = "Private"
 
     public static var libraryModels: [any PersistentModel.Type] {
-        [Recipe.self]
+        [Recipe.self, RecipeIngredient.self]
     }
 
     public static var privateModels: [any PersistentModel.Type] {

@@ -26,7 +26,7 @@ struct PersistenceTests {
             try DiaryStore(context: stack.context, profileID: profileID)
                 .add(name: "Oats", mealType: .breakfast, nutrients: Nutrients(energyKcal: 380, protein: 13, carbohydrates: 60, fat: 7), on: day)
             try WaterStore(context: stack.context, profileID: profileID).add(milliliters: 250, on: day)
-            recipeID = try RecipeStore(context: stack.context).create(title: "Lentil stew").id
+            recipeID = try RecipeStore(context: stack.context).create(RecipeDraft(title: "Lentil stew")).id
         }
 
         // Second "launch": a brand-new container on the same files.
@@ -50,7 +50,10 @@ struct PersistenceTests {
             try DiaryStore(context: stack.context, profileID: profile.id)
                 .add(name: "Oats", mealType: .breakfast, nutrients: .zero, on: day)
             try WaterStore(context: stack.context, profileID: profile.id).add(milliliters: 250, on: day)
-            try RecipeStore(context: stack.context).create(title: "Lentil stew")
+            try RecipeStore(context: stack.context).create(RecipeDraft(
+                title: "Lentil stew",
+                ingredients: IngredientLineParser.parseList("300 g lentils\n2 carrots")
+            ))
         }
 
         let libraryURL = PersistenceController.storeURL(named: PersistenceController.libraryStoreName, in: directory)
@@ -60,12 +63,14 @@ struct PersistenceTests {
         let library = try SQLiteRowCounter(url: libraryURL)
         let personal = try SQLiteRowCounter(url: privateURL)
         let personalTables = ["ZPROFILE", "ZDIARYENTRY", "ZWATERENTRY"]
-        for table in ["ZRECIPE"] + personalTables {
+        for table in ["ZRECIPE", "ZRECIPEINGREDIENT"] + personalTables {
             print("rows in \(table): Library.store=\(String(describing: library.rows(in: table))) Private.store=\(String(describing: personal.rows(in: table)))")
         }
 
         #expect(library.rows(in: "ZRECIPE") == 1)
+        #expect(library.rows(in: "ZRECIPEINGREDIENT") == 2)
         #expect((personal.rows(in: "ZRECIPE") ?? 0) == 0, "No recipe may be stored in Private.store")
+        #expect((personal.rows(in: "ZRECIPEINGREDIENT") ?? 0) == 0, "No ingredient may be stored in Private.store")
         for table in personalTables {
             #expect(personal.rows(in: table) == 1, "Private.store must hold the \(table) row")
             #expect((library.rows(in: table) ?? 0) == 0, "Library.store must not hold any \(table) row")
