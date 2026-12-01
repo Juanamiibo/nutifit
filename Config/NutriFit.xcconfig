@@ -1,0 +1,17 @@
+// NutriFit build configuration (shared by Debug and Release).
+//
+// Change NUTRIFIT_BUNDLE_ID to an identifier unique to you, for example
+// com.<yourname>.nutrifit. AltStore/SideStore adjust it automatically when they
+// sign the app with a free Apple ID. NutriFit uses no paid capabilities (no
+// CloudKit): the shared library is an iCloud Drive folder picked in the app.
+NUTRIFIT_BUNDLE_ID = com.example.nutrifit
+PRODUCT_BUNDLE_IDENTIFIER = $(NUTRIFIT_BUNDLE_ID)
+
+// Set your Apple Developer team ID here (or choose the team in Xcode's
+// Signing & Capabilities tab). Leave empty for unsigned CI builds.
+DEVELOPMENT_TEAM =
+
+MARKETING_VERSION = 0.1
+CURRENT_PROJECT_VERSION = 1
+IPHONEOS_DEPLOYMENT_TARGET = 18.0
+SWIFT_VERSION = 6.0

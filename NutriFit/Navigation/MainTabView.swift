@@ -1,0 +1,32 @@
+import SwiftUI
+import NutriFitData
+
+enum AppTab: Hashable {
+    case home
+    case recipes
+    case diary
+    case profile
+}
+
+/// The four main tabs. Personal tabs receive the active profile explicitly.
+struct MainTabView: View {
+    let profile: Profile
+    @Binding var selection: AppTab
+
+    var body: some View {
+        TabView(selection: $selection) {
+            Tab("Home", systemImage: "heart.text.square", value: AppTab.home) {
+                HomeView(profile: profile)
+            }
+            Tab("Recipes", systemImage: "book", value: AppTab.recipes) {
+                RecipesView()
+            }
+            Tab("Diary", systemImage: "list.bullet.rectangle", value: AppTab.diary) {
+                DiaryView(profile: profile)
+            }
+            Tab("Profile", systemImage: "person.crop.circle", value: AppTab.profile) {
+                ProfileView(activeProfile: profile)
+            }
+        }
+    }
+}

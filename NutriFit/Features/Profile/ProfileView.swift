@@ -1,0 +1,154 @@
+import SwiftUI
+import SwiftData
+import NutriFitCore
+import NutriFitData
+
+/// Active profile, switching between profiles, and adding/renaming/deleting them.
+/// (Goals, preferences and notifications are added in later phases.)
+struct ProfileView: View {
+    let activeProfile: Profile
+
+    @Environment(\.modelContext) private var context
+    @Environment(ProfileSession.self) private var session
+    @Query(sort: [SortDescriptor(\Profile.createdAt), SortDescriptor(\Profile.name)])
+    private var profiles: [Profile]
+    @State private var editorMode: ProfileEditorView.Mode?
+    @State private var profilePendingDeletion: Profile?
+    @State private var error: NutriFitError?
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    header
+                }
+
+                Section {
+                    ForEach(profiles) { profile in
+                        row(for: profile)
+                    }
+                    if profiles.count < ProfileRules.maximumProfiles {
+                        Button {
+                            editorMode = .create
+                        } label: {
+                            Label("Add Profile", systemImage: "plus")
+                        }
+                        .accessibilityIdentifier("addProfileButton")
+                    }
+                } header: {
+                    Text("Profiles")
+                } footer: {
+                    Text("Each profile has its own private diary, goals and water records. Recipes are shared.")
+                }
+            }
+            .navigationTitle("Profile")
+            .sheet(item: $editorMode) { mode in
+                ProfileEditorView(mode: mode)
+            }
+            .confirmationDialog(
+                "Delete Profile?",
+                isPresented: isConfirmingDeletion,
+                titleVisibility: .visible,
+                presenting: profilePendingDeletion
+            ) { profile in
+                Button("Delete \(profile.name)", role: .destructive) {
+                    delete(profile)
+                }
+                Button("Cancel", role: .cancel) {}
+            } message: { profile in
+                Text("This permanently deletes \(profile.name)'s diary and water records on this iPhone. Shared recipes are not affected.")
+            }
+            .errorAlert($error)
+        }
+    }
+
+    private var header: some View {
+        HStack(spacing: 16) {
+            Text(initials(of: activeProfile.name))
+                .font(.title2.weight(.semibold))
+                .foregroundStyle(.white)
+                .frame(width: 56, height: 56)
+                .background(Circle().fill(.tint))
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(activeProfile.name)
+                    .font(.title3.weight(.semibold))
+                Text("Active profile")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            }
+            Spacer()
+            Button("Edit") {
+                editorMode = .rename(activeProfile)
+            }
+            .buttonStyle(.borderless)
+        }
+        .padding(.vertical, 4)
+    }
+
+    private func row(for profile: Profile) -> some View {
+        Button {
+            session.activate(profile.id)
+        } label: {
+            HStack {
+                Text(profile.name)
+                    .foregroundStyle(.primary)
+                Spacer()
+                if profile.id == activeProfile.id {
+                    Image(systemName: "checkmark")
+                        .foregroundStyle(.tint)
+                        .accessibilityLabel("Active")
+                }
+            }
+        }
+        .swipeActions {
+            Button("Delete", role: .destructive) {
+                profilePendingDeletion = profile
+            }
+            Button("Rename") {
+                editorMode = .rename(profile)
+            }
+        }
+        .contextMenu {
+            Button("Rename", systemImage: "pencil") {
+                editorMode = .rename(profile)
+            }
+            Button("Delete", systemImage: "trash", role: .destructive) {
+                profilePendingDeletion = profile
+            }
+        }
+    }
+
+    private var isConfirmingDeletion: Binding<Bool> {
+        Binding(
+            get: { profilePendingDeletion != nil },
+            set: { if !$0 { profilePendingDeletion = nil } }
+        )
+    }
+
+    private func delete(_ profile: Profile) {
+        let wasActive = profile.id == session.activeProfileID
+        // Move away from a profile before deleting it, so no screen is left
+        // showing an object that no longer exists.
+        if wasActive {
+            if let next = profiles.first(where: { $0.id != profile.id }) {
+                session.activate(next.id)
+            } else {
+                session.clear()
+            }
+        }
+        do {
+            try ProfileStore(context: context).delete(profile)
+        } catch {
+            if wasActive {
+                session.activate(profile.id)
+            }
+            self.error = NutriFitError(error, operation: "delete the profile")
+        }
+    }
+
+    private func initials(of name: String) -> String {
+        let letters = name.split(separator: " ").prefix(2).compactMap(\.first)
+        return letters.isEmpty ? "?" : String(letters).uppercased()
+    }
+}

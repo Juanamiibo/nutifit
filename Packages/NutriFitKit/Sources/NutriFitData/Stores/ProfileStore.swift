@@ -1,0 +1,79 @@
+#if canImport(SwiftData)
+import Foundation
+import SwiftData
+import NutriFitCore
+
+/// Creates, renames and deletes profiles.
+@MainActor
+public struct ProfileStore {
+    private let context: ModelContext
+
+    public init(context: ModelContext) {
+        self.context = context
+    }
+
+    /// All profiles, oldest first.
+    public func allProfiles() throws -> [Profile] {
+        let descriptor = FetchDescriptor<Profile>(sortBy: [SortDescriptor(\.createdAt), SortDescriptor(\.name)])
+        return try context.fetchOrThrow(descriptor, "load the profiles")
+    }
+
+    public func profile(id: UUID) throws -> Profile? {
+        var descriptor = FetchDescriptor<Profile>(predicate: #Predicate<Profile> { $0.id == id })
+        descriptor.fetchLimit = 1
+        return try context.fetchOrThrow(descriptor, "load the profile").first
+    }
+
+    @discardableResult
+    public func create(name: String) throws -> Profile {
+        let existing = try allProfiles()
+        guard existing.count < ProfileRules.maximumProfiles else {
+            throw NutriFitError.limitReached(
+                reason: "NutriFit supports up to \(ProfileRules.maximumProfiles) profiles."
+            )
+        }
+        let validName = try ProfileRules.validatedName(name, existingNames: existing.map(\.name))
+        let profile = Profile(name: validName)
+        context.insert(profile)
+        try context.saveOrRollback("create the profile")
+        return profile
+    }
+
+    public func rename(_ profile: Profile, to name: String) throws {
+        try ensureExists(profile)
+        let others = try allProfiles().filter { $0.id != profile.id }.map(\.name)
+        let validName = try ProfileRules.validatedName(name, existingNames: others)
+        profile.name = validName
+        try context.saveOrRollback("rename the profile")
+    }
+
+    /// Deletes the profile together with all of its personal data (diary and water).
+    /// Shared library recipes are not affected.
+    public func delete(_ profile: Profile) throws {
+        try ensureExists(profile)
+        let ownerID = profile.id
+        let diary = try context.fetchOrThrow(
+            FetchDescriptor<DiaryEntry>(predicate: #Predicate<DiaryEntry> { $0.profileID == ownerID }),
+            "delete the profile"
+        )
+        let water = try context.fetchOrThrow(
+            FetchDescriptor<WaterEntry>(predicate: #Predicate<WaterEntry> { $0.profileID == ownerID }),
+            "delete the profile"
+        )
+        for entry in diary {
+            context.delete(entry)
+        }
+        for entry in water {
+            context.delete(entry)
+        }
+        context.delete(profile)
+        try context.saveOrRollback("delete the profile")
+    }
+
+    private func ensureExists(_ profile: Profile) throws {
+        guard profile.modelContext != nil, !profile.isDeleted, try self.profile(id: profile.id) != nil else {
+            throw NutriFitError.notFound(item: "profile")
+        }
+    }
+}
+#endif

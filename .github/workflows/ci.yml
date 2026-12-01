@@ -1,0 +1,91 @@
+# Builds and tests NutriFit on a GitHub-hosted Mac.
+#
+# 1. Package tests on macOS: NutriFitCore + NutriFitData (SwiftData) tests.
+# 2. App build + all tests on the iOS Simulator (package tests + UI launch tests).
+# 3. Unsigned Release build packaged as NutriFit.ipa (for sideloading tools that
+#    re-sign the app; with a paid developer account, install from Xcode instead).
+name: NutriFit CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Toolchain
+        run: |
+          xcodebuild -version
+          swift --version
+
+      - name: Package tests (macOS)
+        working-directory: Packages/NutriFitKit
+        run: |
+          set -o pipefail
+          swift test 2>&1 | tee ../../package-tests.log
+
+      - name: App build and tests (iOS Simulator)
+        run: |
+          UDID=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          devices = json.load(sys.stdin)["devices"]
+          for runtime, items in sorted(devices.items(), reverse=True):
+              if "iOS" in runtime:
+                  for item in items:
+                      if item["name"].startswith("iPhone"):
+                          print(item["udid"]); sys.exit(0)
+          sys.exit(1)')
+          echo "Simulator: $UDID"
+          set +e
+          xcodebuild test \
+            -project NutriFit.xcodeproj -scheme NutriFit \
+            -destination "id=$UDID" \
+            -resultBundlePath TestResults.xcresult \
+            CODE_SIGNING_ALLOWED=NO > app-tests.log 2>&1
+          status=$?
+          grep -E "error:|warning:|Test Case .*(passed|failed)|Test .*(passed|failed)|Executed [0-9]+ test|\*\* TEST" app-tests.log || true
+          exit $status
+
+      - name: Build unsigned IPA
+        run: |
+          set +e
+          xcodebuild build \
+            -project NutriFit.xcodeproj -scheme NutriFit \
+            -configuration Release -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" > release-build.log 2>&1
+          status=$?
+          grep -E "error:|warning:|\*\* BUILD" release-build.log || true
+          [ $status -eq 0 ] || exit $status
+          set -e
+          mkdir -p Payload
+          cp -R build/Build/Products/Release-iphoneos/NutriFit.app Payload/
+          zip -qry NutriFit.ipa Payload
+          ls -lh NutriFit.ipa
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: NutriFit-ipa
+          path: NutriFit.ipa
+          retention-days: 30
+
+      - name: Upload logs and test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: logs
+          path: |
+            *.log
+            TestResults.xcresult
+          retention-days: 14

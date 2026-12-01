@@ -1,0 +1,4 @@
+// UI test runner: same bundle id prefix as the app.
+#include "NutriFit.xcconfig"
+
+PRODUCT_BUNDLE_IDENTIFIER = $(NUTRIFIT_BUNDLE_ID).uitests

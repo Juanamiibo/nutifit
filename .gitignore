@@ -1,0 +1,19 @@
+# Xcode
+xcuserdata/
+*.xcuserstate
+DerivedData/
+build/
+*.xcresult
+
+# Swift Package Manager
+.build/
+.swiftpm/
+
+# CI outputs
+*.ipa
+Payload/
+*.log
+
+# OS
+.DS_Store
+Thumbs.db
