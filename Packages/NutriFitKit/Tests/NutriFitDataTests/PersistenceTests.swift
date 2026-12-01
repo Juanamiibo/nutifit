@@ -1,5 +1,6 @@
 #if canImport(SwiftData)
 import Foundation
+import SQLite3
 import SwiftData
 import Testing
 import NutriFitCore
@@ -45,37 +46,57 @@ struct PersistenceTests {
 
         do {
             let stack = try TestStack(location: .onDisk(directory: directory))
-            try ProfileStore(context: stack.context).create(name: "Juan")
+            let profile = try ProfileStore(context: stack.context).create(name: "Juan")
+            try DiaryStore(context: stack.context, profileID: profile.id)
+                .add(name: "Oats", mealType: .breakfast, nutrients: .zero, on: day)
+            try WaterStore(context: stack.context, profileID: profile.id).add(milliliters: 250, on: day)
             try RecipeStore(context: stack.context).create(title: "Lentil stew")
         }
 
         let libraryURL = PersistenceController.storeURL(named: PersistenceController.libraryStoreName, in: directory)
         let privateURL = PersistenceController.storeURL(named: PersistenceController.privateStoreName, in: directory)
-        #expect(FileManager.default.fileExists(atPath: libraryURL.path(percentEncoded: false)))
-        #expect(FileManager.default.fileExists(atPath: privateURL.path(percentEncoded: false)))
 
-        // SQLite keeps each table's CREATE statement as plain text in the file (or in
-        // its write-ahead log before a checkpoint). The library file must contain the
-        // recipe table and no personal table; the private file the opposite.
-        let library = try sqliteText(at: libraryURL)
-        let personal = try sqliteText(at: privateURL)
-        #expect(library.contains("ZRECIPE"))
-        for table in ["ZPROFILE", "ZDIARYENTRY", "ZWATERENTRY"] {
-            #expect(!library.contains(table), "Library.store must not contain \(table)")
-            #expect(personal.contains(table), "Private.store must contain \(table)")
+        // Count the rows actually written to each SQLite file (nil = table absent).
+        let library = try SQLiteRowCounter(url: libraryURL)
+        let personal = try SQLiteRowCounter(url: privateURL)
+        let personalTables = ["ZPROFILE", "ZDIARYENTRY", "ZWATERENTRY"]
+        for table in ["ZRECIPE"] + personalTables {
+            print("rows in \(table): Library.store=\(String(describing: library.rows(in: table))) Private.store=\(String(describing: personal.rows(in: table)))")
         }
-        #expect(!personal.contains("ZRECIPE"))
+
+        #expect(library.rows(in: "ZRECIPE") == 1)
+        #expect((personal.rows(in: "ZRECIPE") ?? 0) == 0, "No recipe may be stored in Private.store")
+        for table in personalTables {
+            #expect(personal.rows(in: table) == 1, "Private.store must hold the \(table) row")
+            #expect((library.rows(in: table) ?? 0) == 0, "Library.store must not hold any \(table) row")
+        }
+    }
+}
+
+/// Reads row counts straight from a SQLite file, bypassing SwiftData.
+private final class SQLiteRowCounter {
+    private var handle: OpaquePointer?
+
+    init(url: URL) throws {
+        guard sqlite3_open_v2(url.path(percentEncoded: false), &handle, SQLITE_OPEN_READWRITE, nil) == SQLITE_OK else {
+            sqlite3_close(handle)
+            throw CocoaError(.fileReadUnknown)
+        }
     }
 
-    /// The bytes of a SQLite store and its write-ahead log, as ASCII text
-    /// (non-ASCII bytes become replacement characters).
-    private func sqliteText(at url: URL) throws -> String {
-        var data = try Data(contentsOf: url)
-        let wal = URL(fileURLWithPath: url.path(percentEncoded: false) + "-wal")
-        if let walData = try? Data(contentsOf: wal) {
-            data.append(walData)
+    deinit {
+        sqlite3_close(handle)
+    }
+
+    /// Number of rows in `table`, or nil if the table does not exist.
+    func rows(in table: String) -> Int? {
+        var statement: OpaquePointer?
+        defer { sqlite3_finalize(statement) }
+        guard sqlite3_prepare_v2(handle, "SELECT COUNT(*) FROM \(table)", -1, &statement, nil) == SQLITE_OK,
+              sqlite3_step(statement) == SQLITE_ROW else {
+            return nil
         }
-        return String(decoding: data, as: Unicode.ASCII.self)
+        return Int(sqlite3_column_int64(statement, 0))
     }
 }
 #endif
