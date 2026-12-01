@@ -7,7 +7,7 @@ Estados: ✅ completada (todos sus criterios verificados) · 🟡 implementada, 
 | Fase | Contenido | Estado |
 |---|---|---|
 | 1 | Fundamentos y almacenamiento local | ✅ Completada (CI run 46745946071) |
-| 2 | Biblioteca de recetas | ⏳ |
+| 2 | Biblioteca de recetas | ✅ Completada, versión básica (CI run 46751399989) |
 | 3 | Motor nutricional | ⏳ |
 | 4 | Diario alimentario | ⏳ |
 | 5 | Perfiles independientes | ⏳ |
@@ -66,6 +66,48 @@ swift test
 
 ---
 
+## Fase 2: Biblioteca de recetas
+
+**Criterio de finalización:** todas las operaciones funcionan y los datos permanecen guardados al cerrar y abrir la aplicación.
+
+Enfoque acordado: **versión básica pero funcional**; se perfeccionará después.
+
+### Implementado
+
+- **Modelo `Recipe`** con todos los campos pedidos: título, descripción, ingredientes (cantidad, unidad, nombre, en orden), instrucciones, raciones, tiempo de preparación, tipo de comida, categoría, calorías, proteínas, carbohidratos, grasas, fuente, foto, notas y favorito. Los ingredientes son registros propios (`RecipeIngredient`) que se borran con su receta.
+- **Ingredientes escritos uno por línea** («200 g garbanzos», «1/2 tsp salt», «2 huevos»): `IngredientLineParser` separa cantidad (enteros, decimales con punto o coma, fracciones, ½), unidad (métricas y de cocina, en inglés y español) y nombre. Lo que no entiende lo conserva como nombre: no se pierde nada de lo escrito.
+- **Nutrición manual** «por ración» o «de toda la receta». Se guarda tal como se introdujo (sin convertir ni redondear) y se calcula lo otro. Si se introdujo para toda la receta, cambiar las raciones mantiene los totales y recalcula por ración. Hay que rellenar los cuatro valores o ninguno: un dato parcial no se presenta como completo.
+- **Categorías** Breakfasts, Meals, Dinners, Thermomix, y **Favorites** (todas las marcadas como favoritas).
+- **Búsqueda** por título, descripción e ingredientes, sin distinguir mayúsculas ni acentos.
+- **Filtros combinables** por ración: calorías máx., proteína mín., carbohidratos máx., grasa máx.; tiempo máx.; tipo de comida. Las recetas sin ese dato se ocultan mientras el filtro está activo.
+- **Duplicados**: mismo título (sin mayúsculas ni acentos), o título parecido con ingredientes parecidos. Se muestran la receta existente y la nueva; el usuario elige «Save Anyway» o «Keep Editing». Nunca se fusiona ni se borra nada.
+- **Interfaz**: lista con chips de categoría, buscador, filtros, detalle con tabla por ración y total, editor completo con foto (reducida a 1600 px en JPEG), favorito desde el detalle o deslizando, borrado con confirmación.
+- Campos numéricos como texto con analizador propio (`NumberInput`): admite coma o punto y no pierde el último valor si se pulsa «Save» con el teclado abierto.
+
+### Pruebas
+
+| Conjunto | Pruebas | Dónde | Resultado |
+|---|---|---|---|
+| `NutriFitCoreTests` (total) | 76 | Windows y macOS | ✅ 76/76 |
+| — nuevas: analizador de ingredientes, nutrición por ración/total, sin redondeo, borradores, formulario, filtros, duplicados, formato | 41 | | ✅ |
+| `NutriFitDataTests` (total) | 24 | CI, macOS | ✅ 24/24 |
+| — nuevas: todos los campos guardados y leídos, editar sin ingredientes huérfanos, edición inválida sin cambios, borrado en cascada, favoritos, filtros desde el store, duplicados sin fusionar, persistencia en disco, ingredientes solo en `Library.store` | 8 + 1 ampliada | | ✅ |
+| `NutriFitUITests` (total) | 4 | CI, simulador iOS | ✅ 4/4 |
+| — nuevas: crear receta con nutrición → aparece con kcal/proteína por ración → detalle → favorito → filtros de categoría → búsqueda → borrar con confirmación; aviso de duplicado y «Save Anyway» | 2 | | ✅ |
+| Compilación Debug y Release | – | CI | ✅ Sin avisos en el código del proyecto |
+
+Corrección durante la fase: un error de concurrencia de Swift 6 en la etiqueta del selector de fotos (el CI lo detectó; corregido).
+
+### Limitaciones conocidas (para perfeccionar después)
+
+- Nutrición solo manual; el cálculo desde los ingredientes llega en la Fase 3.
+- Los ingredientes se editan como texto (una línea por ingrediente), no fila a fila.
+- La lista no muestra miniaturas de las fotos.
+- Cada iPhone tiene su propia biblioteca hasta la Fase 9 (carpeta compartida).
+- No probado en un iPhone físico.
+
+---
+
 ## Decisiones técnicas importantes
 
 | Fecha | Decisión | Motivo |
@@ -79,6 +121,9 @@ swift test
 | 2026-12-01 | CloudKit desactivado explícitamente (`cloudKitDatabase: .none`) | Sin cuenta de pago no está disponible; además, nada se sube a iCloud sin un diseño deliberado. |
 | 2026-12-01 | Máximo dos perfiles | Requisito: la app es para dos personas. |
 | 2026-12-01 | Nombre del proyecto corregido a **NutriFit** (el intento 1 usaba «NutiFit») | Requisito explícito de escritura. |
+| 2026-12-01 | Desde la Fase 2 solo cambios de esquema aditivos | Los datos ya se usan de verdad; los cambios aditivos los migra SwiftData automáticamente. Cualquier otro cambio requerirá un plan de migración versionado. |
+| 2026-12-01 | Nutrición de receta guardada tal como se introdujo, con su base (ración/receta) | Sin conversiones ni redondeos guardados; los totales no cambian al cambiar las raciones si se introdujeron para toda la receta. |
+| 2026-12-01 | `RecipeDraft` como estructura común de receta | El editor y los importadores (Fase 7) producen lo mismo; una única validación. |
 
 ## Decisiones del usuario
 
@@ -93,4 +138,4 @@ swift test
 
 ## Funcionalidades pendientes
 
-Todo lo correspondiente a las fases 2 a 10.
+Todo lo correspondiente a las fases 3 a 10, y las limitaciones de la Fase 2 indicadas arriba.
