@@ -1,7 +1,7 @@
 # Builds and tests NutriFit on a GitHub-hosted Mac.
 #
 # 1. Package tests on macOS: NutriFitCore + NutriFitData (SwiftData) tests.
-# 2. App build + all tests on the iOS Simulator (package tests + UI launch tests).
+# 2. App build + UI tests on the iOS Simulator.
 # 3. Unsigned Release build packaged as NutriFit.ipa (for sideloading tools that
 #    re-sign the app; with a paid developer account, install from Xcode instead).
 name: NutriFit CI

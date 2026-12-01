@@ -104,7 +104,7 @@ Un único `ModelContainer` con **dos archivos SQLite**:
 | `Library.store` | `Recipe` (y en Fase 2/3: ingredientes, etc.) | Sí, con la otra cuenta, mediante la carpeta compartida (Fase 9) |
 | `Private.store` | `Profile`, `DiaryEntry`, `WaterEntry` (y después objetivos, preferencias, notificaciones) | **Nunca** |
 
-Están en `Application Support/NutriFit/` dentro de la app. La sincronización automática de SwiftData con CloudKit está **desactivada explícitamente** (`cloudKitDatabase: .none`) para que nunca se suba nada sin un diseño deliberado.
+Están en `Application Support/NutriFit/` dentro de la app. Nota verificada en CI: SwiftData crea las *tablas* de todos los modelos en ambos archivos, pero las *filas* solo se guardan en el archivo de su configuración; una prueba lo comprueba contando filas con SQLite. La sincronización automática de SwiftData con CloudKit está **desactivada explícitamente** (`cloudKitDatabase: .none`) para que nunca se suba nada sin un diseño deliberado.
 
 ### Decisiones de modelado
 
@@ -185,7 +185,7 @@ Pruebas automáticas dedicadas: [ProfileSeparationTests.swift](../Packages/Nutri
 | Nivel | Qué cubre | Dónde se ejecuta |
 |---|---|---|
 | Lógica pura (`NutriFitCoreTests`) | Nutrientes, días, validaciones, sesión de perfil; después: motor nutricional, unidades, importadores, duplicados, conflictos | **Windows** (`swift test`) y CI |
-| Datos (`NutriFitDataTests`) | CRUD real con SwiftData, separación de perfiles, persistencia en disco tras «cerrar y abrir» | CI: macOS y simulador iOS |
+| Datos (`NutriFitDataTests`) | CRUD real con SwiftData, separación de perfiles, persistencia en disco tras «cerrar y abrir» | CI: macOS (`swift test`) |
 | Interfaz (`NutriFitUITests`) | La app arranca, flujos principales de principio a fin | CI: simulador iOS |
 | Manual en iPhone | iCloud entre dos cuentas, notificaciones reales, importación desde redes sociales | Dos iPhone físicos; plan documentado por fase |
 

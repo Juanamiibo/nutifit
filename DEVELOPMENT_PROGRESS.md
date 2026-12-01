@@ -6,7 +6,7 @@ Estados: ✅ completada (todos sus criterios verificados) · 🟡 implementada, 
 
 | Fase | Contenido | Estado |
 |---|---|---|
-| 1 | Fundamentos y almacenamiento local | 🟡 Implementada. Lógica verificada en Windows; **falta la compilación de la app y las pruebas de datos/interfaz en CI** |
+| 1 | Fundamentos y almacenamiento local | ✅ Completada (CI run 46745946071) |
 | 2 | Biblioteca de recetas | ⏳ |
 | 3 | Motor nutricional | ⏳ |
 | 4 | Diario alimentario | ⏳ |
@@ -34,18 +34,28 @@ Estados: ✅ completada (todos sus criterios verificados) · 🟡 implementada, 
 - **Navegación básica**: primera ejecución → crear perfil → cuatro pestañas (Home, Recipes, Diary, Profile).
 - **Profile** (funcional): ver el perfil activo, añadir un segundo perfil, cambiar de perfil, renombrar y eliminar (con confirmación). Máximo dos perfiles.
 - **Home, Recipes, Diary**: muestran un aviso honesto de función pendiente. No hay datos ficticios.
-- **CI** (`.github/workflows/ci.yml`): pruebas del paquete en macOS, compilación y todas las pruebas en el simulador iOS, y `NutriFit.ipa` sin firmar.
+- **CI** (`.github/workflows/ci.yml`, rama `intento-2`): pruebas del paquete en macOS, compilación de la app y pruebas de interfaz en el simulador iOS, y `NutriFit.ipa` sin firmar (artefacto descargable).
 
 ### Pruebas
 
 | Conjunto | Pruebas | Dónde | Resultado |
 |---|---|---|---|
-| `NutriFitCoreTests`: nutrientes, días, validación, sesión de perfil | 35 (más casos parametrizados) | Windows, Swift 6.4.3 | ✅ 35/35 superadas, sin avisos del compilador en el código del proyecto |
-| `NutriFitDataTests`: CRUD de perfiles, recetas, diario y agua; separación de perfiles; persistencia en disco al cerrar y reabrir; archivos separados | 16 | CI (macOS + simulador iOS) | ⚠️ **No ejecutadas todavía**: SwiftData no existe en Windows |
-| `NutriFitUITests`: la app arranca, crea perfil, muestra las 4 pestañas, añade y cambia de perfil | 2 | CI (simulador iOS) | ⚠️ **No ejecutadas todavía** |
-| Compilación de la app (Debug simulador y Release iphoneos) | – | CI | ⚠️ **No ejecutada todavía** |
+| `NutriFitCoreTests`: nutrientes, días, validación, sesión de perfil | 35 (más casos parametrizados) | Windows (Swift 6.4.3) y macOS | ✅ 35/35 en ambos |
+| `NutriFitDataTests`: CRUD de perfiles, recetas, diario y agua; separación de perfiles; persistencia en disco al cerrar y reabrir; filas en el archivo correcto | 16 | CI, macOS 15 (`swift test`) | ✅ 16/16 |
+| `NutriFitUITests`: la app arranca, crea perfil, muestra las 4 pestañas, añade y cambia de perfil | 2 | CI, simulador iOS | ✅ 2/2 |
+| Compilación Debug (simulador) y Release (iphoneos, sin firmar) | – | CI, Xcode 26.2 | ✅ Sin errores ni avisos en el código del proyecto |
 
-Para completar la Fase 1 hay que ejecutar el CI (subir el proyecto a GitHub) y corregir lo que falle. Hasta entonces la fase **no** se marca como completada.
+**Criterio de finalización cumplido:** compila, arranca (pruebas de interfaz) y guarda/recupera/modifica/elimina datos, que se conservan al cerrar y reabrir (pruebas de datos en disco).
+
+### Correcciones durante la fase
+
+1. Una prueba abría `Library.store` en solo lectura con un esquema parcial y Core Data intentaba migrarlo. Se sustituyó por una comprobación directa con SQLite.
+2. **Hallazgo:** SwiftData crea las *tablas* de todos los modelos en los dos archivos. Se verificó contando filas que los *datos* sí van al archivo correcto (recetas solo en `Library.store`; perfiles, diario y agua solo en `Private.store`). La prueba lo comprueba en cada ejecución. No afecta a la privacidad: la compartición (Fase 9) nunca copia archivos de base de datos, solo exporta recetas.
+
+### Limitaciones de las pruebas
+
+- Las pruebas de datos se ejecutan en macOS (mismo framework SwiftData que iOS), no en el simulador iOS: Xcode no ejecuta las pruebas Swift Testing del paquete desde el esquema de la app. Las pruebas de interfaz sí cubren la app real en el simulador.
+- No se ha probado en un iPhone físico (requiere instalar con AltStore).
 
 ### Cómo probar en Windows
 

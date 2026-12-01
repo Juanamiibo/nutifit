@@ -31,26 +31,6 @@
       shouldAutocreateTestPlan = "YES">
       <Testables>
          <TestableReference
-            skipped = "NO">
-            <BuildableReference
-               BuildableIdentifier = "primary"
-               BlueprintIdentifier = "NutriFitCoreTests"
-               BuildableName = "NutriFitCoreTests"
-               BlueprintName = "NutriFitCoreTests"
-               ReferencedContainer = "container:Packages/NutriFitKit">
-            </BuildableReference>
-         </TestableReference>
-         <TestableReference
-            skipped = "NO">
-            <BuildableReference
-               BuildableIdentifier = "primary"
-               BlueprintIdentifier = "NutriFitDataTests"
-               BuildableName = "NutriFitDataTests"
-               BlueprintName = "NutriFitDataTests"
-               ReferencedContainer = "container:Packages/NutriFitKit">
-            </BuildableReference>
-         </TestableReference>
-         <TestableReference
             skipped = "NO"
             parallelizable = "NO">
             <BuildableReference
