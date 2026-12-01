@@ -10,6 +10,8 @@ struct RecipeDetailView: View {
     @Query private var matches: [Recipe]
     @State private var isEditing = false
     @State private var isConfirmingDeletion = false
+    @State private var isConfirmingCalculation = false
+    @State private var linkingIngredient: RecipeIngredient?
     @State private var error: NutriFitError?
 
     init(recipeID: UUID) {
@@ -24,6 +26,9 @@ struct RecipeDetailView: View {
                 .toolbar { toolbar(recipe) }
                 .sheet(isPresented: $isEditing) {
                     RecipeEditorView(mode: .edit(recipe))
+                }
+                .sheet(item: $linkingIngredient) { ingredient in
+                    IngredientLinkView(ingredient: ingredient)
                 }
                 .confirmationDialog("Delete Recipe?", isPresented: $isConfirmingDeletion, titleVisibility: .visible) {
                     Button("Delete", role: .destructive) { delete(recipe) }
@@ -69,15 +74,26 @@ struct RecipeDetailView: View {
             }
 
             nutritionSection(recipe)
+            calculationSection(recipe)
 
-            Section("Ingredients") {
-                let lines = recipe.ingredientLines
-                if lines.isEmpty {
+            Section {
+                let ingredients = recipe.sortedIngredients
+                if ingredients.isEmpty {
                     Text("No ingredients").foregroundStyle(.secondary)
                 } else {
-                    ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
-                        Text(line.text)
+                    ForEach(ingredients) { ingredient in
+                        Button {
+                            linkingIngredient = ingredient
+                        } label: {
+                            IngredientRow(ingredient: ingredient)
+                        }
                     }
+                }
+            } header: {
+                Text("Ingredients")
+            } footer: {
+                if !recipe.sortedIngredients.isEmpty {
+                    Text("Tap an ingredient to match it to a food.")
                 }
             }
 
@@ -125,12 +141,86 @@ struct RecipeDetailView: View {
             } header: {
                 Text("Nutrition")
             } footer: {
-                Text(nutrition.basis == .perServing ? "Entered per serving." : "Entered for the whole recipe.")
+                Text(nutritionFooter(recipe, nutrition))
             }
         } else {
             Section("Nutrition") {
                 Text("Not entered").foregroundStyle(.secondary)
             }
+        }
+    }
+
+    private func nutritionFooter(_ recipe: Recipe, _ nutrition: RecipeNutrition) -> String {
+        if let status = recipe.appliedCalculationStatus {
+            return "Calculated from ingredients · \(status.displayName). \(status.explanation)"
+        }
+        return nutrition.basis == .perServing ? "Entered per serving." : "Entered for the whole recipe."
+    }
+
+    /// The calculation from the matched ingredients, offered — never applied automatically.
+    @ViewBuilder
+    private func calculationSection(_ recipe: Recipe) -> some View {
+        if let calculation = recipe.calculation {
+            let alreadyApplied = recipe.nutritionSource == .calculated
+                && recipe.nutrition?.values == calculation.total
+                && recipe.appliedCalculationStatus == calculation.status
+            Section {
+                LabeledContent("Status") {
+                    Label(calculation.status.displayName, systemImage: statusIcon(calculation.status))
+                        .foregroundStyle(statusColor(calculation.status))
+                }
+                .accessibilityIdentifier("calculationStatus")
+                LabeledContent("Per Serving", value: NutritionFormat.summary(calculation.perServing(servings: recipe.servings)))
+                LabeledContent("Whole Recipe", value: NutritionFormat.summary(calculation.total))
+                if calculation.pendingCount > 0 {
+                    Text("\(calculation.pendingCount) of \(calculation.results.count) ingredients pending.")
+                        .foregroundStyle(.orange)
+                }
+                if !alreadyApplied && calculation.pendingCount < calculation.results.count {
+                    Button("Use Calculated Values") {
+                        if recipe.nutrition != nil && recipe.nutritionSource == .manual {
+                            isConfirmingCalculation = true
+                        } else {
+                            applyCalculation(recipe)
+                        }
+                    }
+                    .accessibilityIdentifier("useCalculatedButton")
+                }
+            } header: {
+                Text("Calculated from Ingredients")
+            } footer: {
+                Text(calculation.status.explanation)
+            }
+            .confirmationDialog("Replace Nutrition?", isPresented: $isConfirmingCalculation, titleVisibility: .visible) {
+                Button("Use Calculated Values") { applyCalculation(recipe) }
+                Button("Keep Current Values", role: .cancel) {}
+            } message: {
+                Text("The values you entered will be replaced by the calculation from the ingredients.")
+            }
+        }
+    }
+
+    private func statusIcon(_ status: CalculationStatus) -> String {
+        switch status {
+        case .complete: "checkmark.circle.fill"
+        case .estimated: "circle.lefthalf.filled"
+        case .partial: "exclamationmark.triangle.fill"
+        }
+    }
+
+    private func statusColor(_ status: CalculationStatus) -> Color {
+        switch status {
+        case .complete: .green
+        case .estimated: .blue
+        case .partial: .orange
+        }
+    }
+
+    private func applyCalculation(_ recipe: Recipe) {
+        do {
+            try RecipeStore(context: context).applyCalculation(to: recipe)
+        } catch {
+            self.error = NutriFitError(error, operation: "use the calculated values")
         }
     }
 
@@ -180,6 +270,28 @@ struct RecipeDetailView: View {
             dismiss()
         } catch {
             self.error = NutriFitError(error, operation: "delete the recipe")
+        }
+    }
+}
+
+/// An ingredient with its matched food and contribution, or why it is pending.
+private struct IngredientRow: View {
+    let ingredient: RecipeIngredient
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(ingredient.line.text)
+                .foregroundStyle(.primary)
+            if let food = ingredient.food {
+                Text(food.name)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                ResultPreview(nutrition: ingredient.nutrition)
+            } else {
+                Label("Tap to match a food", systemImage: "link")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
         }
     }
 }

@@ -71,3 +71,11 @@ public struct RecipeNutrition: Hashable, Sendable, Codable {
         return RecipeNutrition(values: values, basis: basis)
     }
 }
+
+/// Where a recipe's stored nutrition comes from.
+public enum RecipeNutritionSource: String, Codable, Sendable {
+    /// Typed by the user (or imported). Never overwritten automatically.
+    case manual
+    /// Copied from the ingredient calculation when the user chose to.
+    case calculated
+}

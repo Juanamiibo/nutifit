@@ -128,10 +128,18 @@ public enum IngredientLineParser {
         return IngredientLine(quantity: quantity, unit: unit, name: name)
     }
 
-    /// Shortest readable form: 200, 1.5, 0.333.
+    /// Shortest readable form that parses back to the same value: 200, 1.5,
+    /// 1/3, 1 2/3 (thirds as fractions, since they have no exact decimal form).
     public static func format(_ quantity: Double) -> String {
         if quantity == quantity.rounded(), abs(quantity) < 1e9 {
             return String(Int(quantity))
+        }
+        let thirds = quantity * 3
+        if quantity > 0, quantity < 1e6, abs(thirds - thirds.rounded()) < 1e-9 {
+            let whole = Int(quantity)
+            let remainder = Int(thirds.rounded()) - whole * 3
+            let fraction = "\(remainder)/3"
+            return whole == 0 ? fraction : "\(whole) \(fraction)"
         }
         var text = String(format: "%.3f", quantity)
         while text.hasSuffix("0") {

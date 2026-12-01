@@ -28,9 +28,22 @@ public enum NumberInput {
         return value
     }
 
-    /// Text for an editable field: "12.5", "200", "" for nil. Full precision up to 3 decimals.
+    /// Text for an editable field: "12.5", "200", "" for nil (up to 3 decimals).
     public static func text(_ value: Double?) -> String {
-        value.map(IngredientLineParser.format) ?? ""
+        guard let value else {
+            return ""
+        }
+        if value == value.rounded(), abs(value) < 1e9 {
+            return String(Int(value))
+        }
+        var text = String(format: "%.3f", value)
+        while text.hasSuffix("0") {
+            text.removeLast()
+        }
+        if text.hasSuffix(".") {
+            text.removeLast()
+        }
+        return text
     }
 
     public static func text(_ value: Int?) -> String {
@@ -58,6 +71,15 @@ public struct RecipeForm: Hashable, Sendable {
     public var isFavorite = false
     public var imageData: Data?
 
+    /// The nutrition the form was opened with and its text, so that unchanged
+    /// fields keep the exact stored values (the text shows at most 3 decimals).
+    private var original: OriginalNutrition?
+
+    private struct OriginalNutrition: Hashable, Sendable {
+        var nutrition: RecipeNutrition
+        var texts: [String]
+    }
+
     public init() {}
 
     public init(draft: RecipeDraft) {
@@ -75,6 +97,7 @@ public struct RecipeForm: Hashable, Sendable {
             protein = NumberInput.text(nutrition.values.protein)
             carbohydrates = NumberInput.text(nutrition.values.carbohydrates)
             fat = NumberInput.text(nutrition.values.fat)
+            original = OriginalNutrition(nutrition: nutrition, texts: [energyKcal, protein, carbohydrates, fat])
         }
         source = draft.source
         notes = draft.notes
@@ -85,7 +108,10 @@ public struct RecipeForm: Hashable, Sendable {
     /// Nutrition from the four fields: nil if all are empty, an error if some are
     /// missing or not numbers.
     public func nutrition() throws -> RecipeNutrition? {
-        try RecipeNutrition.fromInput(
+        if let original, original.texts == [energyKcal, protein, carbohydrates, fat] {
+            return RecipeNutrition(values: original.nutrition.values, basis: nutritionBasis)
+        }
+        return try RecipeNutrition.fromInput(
             energyKcal: NumberInput.decimal(energyKcal, field: "Calories"),
             protein: NumberInput.decimal(protein, field: "Protein"),
             carbohydrates: NumberInput.decimal(carbohydrates, field: "Carbohydrates"),

@@ -1,0 +1,50 @@
+import XCTest
+
+/// Phase 3: match ingredients to catalog foods and use the calculated values.
+final class RecipeNutritionUITests: XCTestCase {
+    override func setUp() {
+        continueAfterFailure = false
+    }
+
+    @MainActor
+    func testMatchIngredientsAndUseCalculatedValues() {
+        let app = XCUIApplication.launchWithProfile()
+        app.tabBars.firstMatch.buttons["Recipes"].tap()
+
+        // Recipe with two ingredients and no nutrition entered.
+        app.buttons["newRecipeButton"].firstMatch.tap()
+        app.fill("recipeTitleField", with: "Chicken and Rice")
+        let ingredients = app.textViews["ingredientsEditor"]
+        app.scrollUntilVisible(ingredients)
+        ingredients.tap()
+        ingredients.typeText("150 g chicken breast\n100 g rice")
+        app.buttons["saveRecipeButton"].tap()
+
+        app.staticTexts["Chicken and Rice"].tap()
+        XCTAssertTrue(app.staticTexts["Not entered"].waitForExistence(timeout: 5))
+
+        // Match chicken: 150 g × 120 kcal/100 g = 180 kcal.
+        app.element(containing: "150 g chicken breast").tap()
+        let chicken = app.element(containing: "Chicken breast, skinless, raw")
+        XCTAssertTrue(chicken.waitForExistence(timeout: 5), "Catalog suggests the food; nothing is matched automatically")
+        chicken.tap()
+        XCTAssertTrue(app.element(containing: "= 180 kcal for this ingredient").waitForExistence(timeout: 5))
+
+        // Match rice: 100 g × 365 kcal/100 g = 365 kcal.
+        app.element(containing: "100 g rice").tap()
+        let rice = app.element(containing: "Rice, white, raw")
+        XCTAssertTrue(rice.waitForExistence(timeout: 5))
+        rice.tap()
+        XCTAssertTrue(app.element(containing: "= 365 kcal for this ingredient").waitForExistence(timeout: 5))
+
+        // Calculation is complete and offered; the user applies it.
+        let useCalculated = app.buttons["useCalculatedButton"]
+        XCTAssertTrue(useCalculated.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.element(containing: "All ingredients have nutrition data.").exists, "Status is Complete")
+        useCalculated.tap()
+
+        // 1 serving: per serving and whole recipe are both 545 kcal.
+        XCTAssertTrue(app.staticTexts["545 kcal"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["useCalculatedButton"].exists, "Already applied")
+    }
+}

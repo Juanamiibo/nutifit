@@ -73,7 +73,9 @@ struct IngredientParserTests {
     @Test func quantityFormatting() {
         #expect(IngredientLineParser.format(200) == "200")
         #expect(IngredientLineParser.format(1.5) == "1.5")
-        #expect(IngredientLineParser.format(1.0 / 3.0) == "0.333")
+        #expect(IngredientLineParser.format(1.0 / 3.0) == "1/3")
+        #expect(IngredientLineParser.format(5.0 / 3.0) == "1 2/3")
+        #expect(IngredientLineParser.parse("1 2/3 cup rice")?.quantity == 1 + 2.0 / 3.0)
         #expect(IngredientLineParser.format(0.125) == "0.125")
     }
 }

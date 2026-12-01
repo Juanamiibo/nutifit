@@ -196,6 +196,9 @@ struct RecipeRow: View {
         if let perServing = recipe.facts.nutritionPerServing {
             parts.append(NutritionFormat.kcal(perServing.energyKcal))
             parts.append("\(NutritionFormat.grams(perServing.protein)) protein")
+            if recipe.appliedCalculationStatus == .partial {
+                parts.append("Partial")
+            }
         } else {
             parts.append("No nutrition data")
         }

@@ -37,6 +37,10 @@ public final class Recipe {
     public var fat: Double?
     /// `NutritionBasis.rawValue` of the four values above.
     public var nutritionBasisRaw: String = NutritionBasis.perServing.rawValue
+    /// `RecipeNutritionSource.rawValue`: typed by the user or copied from the calculation.
+    public var nutritionSourceRaw: String = RecipeNutritionSource.manual.rawValue
+    /// `CalculationStatus.rawValue` of the calculation the values were copied from.
+    public var calculationStatusRaw: String?
     /// Original source: a link or a free-text reference.
     public var source: String = ""
     public var notes: String = ""
@@ -70,6 +74,22 @@ public final class Recipe {
             values: Nutrients(energyKcal: energyKcal, protein: protein, carbohydrates: carbohydrates, fat: fat),
             basis: NutritionBasis(rawValue: nutritionBasisRaw) ?? .perServing
         )
+    }
+
+    public var nutritionSource: RecipeNutritionSource {
+        RecipeNutritionSource(rawValue: nutritionSourceRaw) ?? .manual
+    }
+
+    /// Status of the applied calculation, when the values were calculated.
+    public var appliedCalculationStatus: CalculationStatus? {
+        guard nutritionSource == .calculated else { return nil }
+        return calculationStatusRaw.flatMap(CalculationStatus.init(rawValue:))
+    }
+
+    /// Nutrition calculated now from the ingredients and their matched foods.
+    /// Nil when the recipe has no ingredients. Never stored automatically.
+    public var calculation: RecipeCalculation? {
+        NutritionEngine.calculate(sortedIngredients.map { (line: $0.line, food: $0.food) })
     }
 
     /// Ingredients in the order they were written.
@@ -145,6 +165,10 @@ public final class RecipeIngredient {
     public var quantity: Double?
     public var unit: String?
     public var name: String = ""
+    /// JSON copy of the matched `Food` (values per 100 g/ml, source). Kept with
+    /// the ingredient so the calculation works offline and does not change if a
+    /// catalog or online database changes later. Nil = not matched yet.
+    public var foodJSON: Data?
     public var recipe: Recipe?
 
     public init(line: IngredientLine, position: Int) {
@@ -156,6 +180,15 @@ public final class RecipeIngredient {
 
     public var line: IngredientLine {
         IngredientLine(quantity: quantity, unit: unit, name: name)
+    }
+
+    public var food: Food? {
+        foodJSON.flatMap(Food.decoded(from:))
+    }
+
+    /// Nutrition of this ingredient with its matched food (or why it is pending).
+    public var nutrition: IngredientNutrition {
+        NutritionEngine.nutrition(of: line, food: food)
     }
 }
 #endif

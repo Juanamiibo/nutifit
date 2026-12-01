@@ -55,13 +55,59 @@ public struct RecipeStore {
         return recipe
     }
 
+    /// Saves an edited recipe. Ingredient food matches are kept for ingredients
+    /// whose name did not change. Changing the nutrition values makes them manual.
     public func update(_ recipe: Recipe, with draft: RecipeDraft) throws {
         try ensureExists(recipe)
         let valid = try draft.validated()
+        let previousNutrition = recipe.nutrition
         recipe.apply(valid)
+        if valid.nutrition != previousNutrition {
+            recipe.nutritionSourceRaw = RecipeNutritionSource.manual.rawValue
+            recipe.calculationStatusRaw = nil
+        }
         replaceIngredients(of: recipe, with: valid.ingredients)
         recipe.updatedAt = Date()
         try context.saveOrRollback("save the recipe")
+    }
+
+    /// Matches an ingredient to a food (a copy of the food is stored with it), or
+    /// removes the match when `food` is nil. The stored recipe nutrition does not
+    /// change: the user applies the new calculation explicitly.
+    public func link(_ ingredient: RecipeIngredient, to food: Food?) throws {
+        guard ingredient.modelContext != nil, !ingredient.isDeleted, let recipe = ingredient.recipe else {
+            throw NutriFitError.notFound(item: "ingredient")
+        }
+        try ensureExists(recipe)
+        do {
+            ingredient.foodJSON = try food?.encoded()
+        } catch {
+            throw NutriFitError(error, operation: "save the food match")
+        }
+        recipe.updatedAt = Date()
+        try context.saveOrRollback("save the food match")
+    }
+
+    /// Replaces the recipe nutrition with the calculation from its ingredients
+    /// (as whole-recipe totals) and records its status. Only on the user's request.
+    public func applyCalculation(to recipe: Recipe) throws {
+        try ensureExists(recipe)
+        guard let calculation = recipe.calculation, calculation.pendingCount < calculation.results.count else {
+            throw NutriFitError.invalidInput(
+                field: "Nutrition",
+                reason: "No ingredient has nutrition data yet. Match the ingredients to foods first."
+            )
+        }
+        let total = calculation.total
+        recipe.energyKcal = total.energyKcal
+        recipe.protein = total.protein
+        recipe.carbohydrates = total.carbohydrates
+        recipe.fat = total.fat
+        recipe.nutritionBasisRaw = NutritionBasis.wholeRecipe.rawValue
+        recipe.nutritionSourceRaw = RecipeNutritionSource.calculated.rawValue
+        recipe.calculationStatusRaw = calculation.status.rawValue
+        recipe.updatedAt = Date()
+        try context.saveOrRollback("save the calculated nutrition")
     }
 
     public func setFavorite(_ recipe: Recipe, _ isFavorite: Bool) throws {
@@ -80,10 +126,19 @@ public struct RecipeStore {
     }
 
     private func replaceIngredients(of recipe: Recipe, with lines: [IngredientLine]) {
+        // Keep the food match of ingredients whose name is unchanged (quantity may differ).
+        var matches: [String: Data] = [:]
         for old in recipe.ingredients ?? [] {
+            if let foodJSON = old.foodJSON {
+                matches[Validation.comparisonKey(old.name)] = foodJSON
+            }
             context.delete(old)
         }
-        let new = lines.enumerated().map { RecipeIngredient(line: $1, position: $0) }
+        let new = lines.enumerated().map { position, line in
+            let ingredient = RecipeIngredient(line: line, position: position)
+            ingredient.foodJSON = matches[Validation.comparisonKey(line.name)]
+            return ingredient
+        }
         for ingredient in new {
             context.insert(ingredient)
         }

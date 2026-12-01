@@ -24,4 +24,22 @@ extension XCUIApplication {
         field.tap()
         field.typeText(text)
     }
+
+    /// Swipes the first scrollable list up until `element` exists and is hittable.
+    @MainActor
+    func scrollUntilVisible(_ element: XCUIElement, attempts: Int = 6) {
+        var remaining = attempts
+        while !(element.exists && element.isHittable) && remaining > 0 {
+            collectionViews.firstMatch.swipeUp()
+            remaining -= 1
+        }
+        XCTAssertTrue(element.exists, "Element not found after scrolling")
+    }
+
+    /// First element of any type whose accessibility label contains `text`.
+    /// (Buttons in lists merge their texts into one label.)
+    @MainActor
+    func element(containing text: String) -> XCUIElement {
+        descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
+    }
 }

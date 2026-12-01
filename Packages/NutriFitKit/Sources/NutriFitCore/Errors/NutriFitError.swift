@@ -13,6 +13,8 @@ public enum NutriFitError: Error, Equatable, Sendable, LocalizedError {
     case noActiveProfile
     /// Reading or writing the local database failed.
     case persistence(operation: String, details: String)
+    /// An online service could not be reached or answered unexpectedly.
+    case network(service: String, details: String)
 
     /// Wraps any error so it can be shown to the user, keeping NutriFit errors as they are.
     public init(_ error: any Error, operation: String) {
@@ -35,6 +37,8 @@ public enum NutriFitError: Error, Equatable, Sendable, LocalizedError {
             "Select a profile first."
         case .persistence(let operation, _):
             "Could not \(operation)."
+        case .network(let service, _):
+            "\(service) could not be reached."
         }
     }
 
@@ -50,6 +54,8 @@ public enum NutriFitError: Error, Equatable, Sendable, LocalizedError {
             "Choose or create a profile in the Profile tab."
         case .persistence(_, let details):
             "Your data was not changed. Details: \(details)"
+        case .network(_, let details):
+            "Check your internet connection, or use the local catalog or manual values. Details: \(details)"
         }
     }
 }

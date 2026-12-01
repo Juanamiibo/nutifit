@@ -74,8 +74,30 @@ struct RecipeFormTests {
         let rebuilt = try RecipeForm(draft: draft).makeDraft()
         #expect(rebuilt.title == draft.title)
         #expect(rebuilt.nutrition == draft.nutrition)
-        #expect(rebuilt.ingredients.map(\.text) == ["80 g oats", "200 ml milk", "0.333 cup yogurt"])
+        #expect(rebuilt.ingredients.map(\.text) == ["80 g oats", "200 ml milk", "1/3 cup yogurt"])
         #expect(rebuilt.isFavorite)
         #expect(rebuilt.prepMinutes == 5)
+    }
+
+    @Test func unchangedNutritionKeepsFullPrecision() throws {
+        let exact = RecipeNutrition(
+            values: Nutrients(energyKcal: 121.05735, protein: 33.3333333, carbohydrates: 0.1234567, fat: 13.69470),
+            basis: .wholeRecipe
+        )
+        var form = RecipeForm(draft: RecipeDraft(title: "Oil", nutrition: exact))
+        #expect(form.energyKcal == "121.057")
+        #expect(form.protein == "33.333")
+        #expect(try form.makeDraft().nutrition == exact, "Untouched fields keep the stored values")
+
+        form.energyKcal = "130"
+        #expect(try form.makeDraft().nutrition?.values.energyKcal == 130)
+        #expect(try form.makeDraft().nutrition?.values.protein == 33.333, "Edited form uses the typed values")
+    }
+
+    @Test func numberTextNeverUsesFractions() {
+        #expect(NumberInput.text(100.0 / 3.0) == "33.333")
+        #expect(NumberInput.text(12.5) == "12.5")
+        #expect(NumberInput.text(200.0) == "200")
+        #expect(NumberInput.text(Double?.none) == "")
     }
 }
