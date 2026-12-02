@@ -85,6 +85,6 @@ final class DiaryUITests: XCTestCase {
 
         XCTAssertTrue(app.element(containing: "900 kcal").waitForExistence(timeout: 5), "2 servings of the recipe")
         XCTAssertTrue(app.element(containing: "Restaurant dinner").exists)
-        XCTAssertEqual(app.staticTexts["dayTotalKcal"].label, "1400")
+        XCTAssertEqual(app.staticTexts["dayTotalKcal"].label, "1,400", "Grouped like the rest of the app (en_US simulator)")
     }
 }

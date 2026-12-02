@@ -44,4 +44,15 @@ extension XCUIApplication {
     func element(containing text: String) -> XCUIElement {
         descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
     }
+
+    /// Swipes the first scrollable list down until `element` exists and is hittable.
+    @MainActor
+    func scrollUpUntilVisible(_ element: XCUIElement, attempts: Int = 8) {
+        var remaining = attempts
+        while remaining > 0 && !(element.exists && element.isHittable) {
+            collectionViews.firstMatch.swipeDown(velocity: .slow)
+            remaining -= 1
+        }
+        XCTAssertTrue(element.exists, "Element not found after scrolling")
+    }
 }

@@ -35,14 +35,18 @@ final class RecipeNutritionUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Not entered"].waitForExistence(timeout: 5))
 
         // Match chicken: 150 g × 120 kcal/100 g = 180 kcal.
-        app.element(containing: "150 g chicken breast").tap()
+        let chickenRow = app.element(containing: "150 g chicken breast")
+        app.scrollUntilVisible(chickenRow)
+        chickenRow.tap()
         let chicken = app.element(containing: "Chicken breast, skinless, raw")
         XCTAssertTrue(chicken.waitForExistence(timeout: 5), "Catalog suggests the food; nothing is matched automatically")
         chicken.tap()
         XCTAssertTrue(app.element(containing: "= 180 kcal for this ingredient").waitForExistence(timeout: 5))
 
         // Match rice: 100 g × 365 kcal/100 g = 365 kcal.
-        app.element(containing: "100 g rice").tap()
+        let riceRow = app.element(containing: "100 g rice")
+        app.scrollUntilVisible(riceRow)
+        riceRow.tap()
         let rice = app.element(containing: "Rice, white, raw")
         XCTAssertTrue(rice.waitForExistence(timeout: 5))
         rice.tap()
@@ -50,7 +54,7 @@ final class RecipeNutritionUITests: XCTestCase {
 
         // Calculation is complete and offered; the user applies it.
         let useCalculated = app.buttons["useCalculatedButton"]
-        XCTAssertTrue(useCalculated.waitForExistence(timeout: 5))
+        app.scrollUpUntilVisible(useCalculated)
         XCTAssertTrue(app.element(containing: "All ingredients have nutrition data.").exists, "Status is Complete")
         useCalculated.tap()
 
