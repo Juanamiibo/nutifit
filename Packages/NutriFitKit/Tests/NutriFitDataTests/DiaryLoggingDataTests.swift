@@ -13,14 +13,25 @@ struct DiaryLoggingDataTests {
     private let chicken = FoodCatalog.food(id: "usda:171077")!   // 120 kcal / 100 g
     private let rice = FoodCatalog.food(id: "usda:168878")!      // cooked, 130 kcal / 100 g
 
-    private func setUp() throws -> (TestStack, Profile, DiaryStore) {
-        let stack = try TestStack()
-        let profile = try ProfileStore(context: stack.context).create(name: "Juan")
-        return (stack, profile, DiaryStore(context: stack.context, profileID: profile.id))
+    /// Keeps the container alive for the whole test: a ModelContext does not
+    /// retain its container, and SwiftData traps if it is released early.
+    @MainActor
+    private struct Fixture {
+        let stack: TestStack
+        let profile: Profile
+        var context: ModelContext { stack.context }
+        var diary: DiaryStore { DiaryStore(context: stack.context, profileID: profile.id) }
+
+        init() throws {
+            stack = try TestStack()
+            profile = try ProfileStore(context: stack.context).create(name: "Juan")
+        }
     }
 
     @Test func loggingAFoodStoresAmountNutrientsAndSource() throws {
-        let (_, _, diary) = try setUp()
+        let f = try Fixture()
+        let diary = f.diary
+        defer { withExtendedLifetime(f) {} }
         let entry = try diary.log(.food(chicken), name: chicken.name, quantity: 150, unit: "g", mealType: .lunch, on: day)
         #expect(entry.nutrients.energyKcal == 180)
         #expect(entry.amountText == "150 g")
@@ -29,7 +40,9 @@ struct DiaryLoggingDataTests {
     }
 
     @Test func changingTheAmountRecalculatesAndCanMoveTheEntry() throws {
-        let (_, _, diary) = try setUp()
+        let f = try Fixture()
+        let diary = f.diary
+        defer { withExtendedLifetime(f) {} }
         let entry = try diary.log(.food(chicken), name: "Chicken", quantity: 150, unit: "g", mealType: .lunch, on: day)
         try diary.changeAmount(entry, quantity: 200, unit: "g", mealType: .dinner, day: day.adding(days: -1))
         #expect(entry.nutrients.energyKcal == 240)
@@ -43,7 +56,10 @@ struct DiaryLoggingDataTests {
     }
 
     @Test func recipeEntriesDoNotChangeWhenTheRecipeChanges() throws {
-        let (stack, _, diary) = try setUp()
+        let f = try Fixture()
+        let stack = f.stack
+        let diary = f.diary
+        defer { withExtendedLifetime(f) {} }
         let recipes = RecipeStore(context: stack.context)
         let recipe = try recipes.create(RecipeDraft(
             title: "Lentil stew",
@@ -69,7 +85,9 @@ struct DiaryLoggingDataTests {
     }
 
     @Test func customMealsAndDailySummary() throws {
-        let (_, _, diary) = try setUp()
+        let f = try Fixture()
+        let diary = f.diary
+        defer { withExtendedLifetime(f) {} }
         try diary.log(.food(chicken), name: "Chicken", quantity: 150, unit: "g", mealType: .lunch, on: day)
         try diary.log(.food(rice), name: "Rice", quantity: 200, unit: "g", mealType: .lunch, on: day)
         try diary.add(name: "Restaurant dinner", mealType: .dinner, nutrients: Nutrients(energyKcal: 800, protein: 35, carbohydrates: 70, fat: 40), on: day)
@@ -84,7 +102,10 @@ struct DiaryLoggingDataTests {
     }
 
     @Test func summariesAreSeparatedByProfile() throws {
-        let (stack, _, juanDiary) = try setUp()
+        let f = try Fixture()
+        let stack = f.stack
+        let juanDiary = f.diary
+        defer { withExtendedLifetime(f) {} }
         let dad = try ProfileStore(context: stack.context).create(name: "Dad")
         let dadDiary = DiaryStore(context: stack.context, profileID: dad.id)
         try juanDiary.log(.food(chicken), name: "Chicken", quantity: 150, unit: "g", mealType: .lunch, on: day)
