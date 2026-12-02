@@ -1,17 +1,167 @@
 import SwiftUI
+import SwiftData
+import NutriFitCore
 import NutriFitData
 
+/// The food diary of the active profile: one day at a time, four meals.
 struct DiaryView: View {
     let profile: Profile
+    @State private var day = DayKey.today()
+    @State private var addingTo: MealType?
 
     var body: some View {
         NavigationStack {
-            PendingFeatureView(
-                title: "Food Diary",
-                systemImage: "list.bullet.rectangle",
-                message: "Logging breakfast, lunch, snack and dinner will be available after the nutrition engine."
-            )
+            DayEntriesList(profileID: profile.id, day: day) { meal in
+                addingTo = meal
+            }
             .navigationTitle("Diary")
+            .navigationBarTitleDisplayMode(.inline)
+            .safeAreaInset(edge: .top, spacing: 0) {
+                DayNavigator(day: $day)
+            }
+            .sheet(item: $addingTo) { meal in
+                AddEntryView(profileID: profile.id, day: day, mealType: meal)
+            }
+        }
+    }
+}
+
+/// Previous / next day and a date picker to jump to any day.
+struct DayNavigator: View {
+    @Binding var day: DayKey
+
+    var body: some View {
+        HStack {
+            Button {
+                day = day.adding(days: -1)
+            } label: {
+                Image(systemName: "chevron.left")
+                    .padding(8)
+            }
+            .accessibilityLabel("Previous Day")
+            .accessibilityIdentifier("previousDayButton")
+
+            Spacer()
+            DatePicker("Day", selection: dateBinding, displayedComponents: .date)
+                .labelsHidden()
+            if day != DayKey.today() {
+                Button("Today") { day = DayKey.today() }
+                    .font(.subheadline.weight(.semibold))
+            }
+            Spacer()
+
+            Button {
+                day = day.adding(days: 1)
+            } label: {
+                Image(systemName: "chevron.right")
+                    .padding(8)
+            }
+            .accessibilityLabel("Next Day")
+            .accessibilityIdentifier("nextDayButton")
+        }
+        .padding(.horizontal)
+        .padding(.vertical, 6)
+        .background(.bar)
+    }
+
+    private var dateBinding: Binding<Date> {
+        Binding(
+            get: { day.startDate() },
+            set: { day = DayKey(date: $0) }
+        )
+    }
+}
+
+/// The entries of one day for one profile, grouped by meal, with totals.
+struct DayEntriesList: View {
+    let profileID: UUID
+    let day: DayKey
+    let onAdd: (MealType) -> Void
+
+    @Environment(\.modelContext) private var context
+    @Query private var entries: [DiaryEntry]
+    @State private var editing: DiaryEntry?
+    @State private var pendingDeletion: DiaryEntry?
+    @State private var error: NutriFitError?
+
+    init(profileID: UUID, day: DayKey, onAdd: @escaping (MealType) -> Void) {
+        self.profileID = profileID
+        self.day = day
+        self.onAdd = onAdd
+        let owner = profileID
+        let dayValue = day.rawValue
+        // Always filtered by the profile: another profile's entries never load here.
+        _entries = Query(
+            filter: #Predicate<DiaryEntry> { $0.profileID == owner && $0.dayValue == dayValue },
+            sort: \DiaryEntry.createdAt
+        )
+    }
+
+    var body: some View {
+        let summary = DaySummary(lines: entries.map(\.line))
+        List {
+            Section {
+                DaySummaryCard(summary: summary)
+            }
+            ForEach(MealType.allCases) { meal in
+                Section {
+                    ForEach(entries.filter { $0.mealType == meal }) { entry in
+                        Button {
+                            editing = entry
+                        } label: {
+                            DiaryEntryRow(entry: entry)
+                        }
+                        .swipeActions {
+                            Button("Delete", systemImage: "trash", role: .destructive) {
+                                pendingDeletion = entry
+                            }
+                        }
+                    }
+                    Button {
+                        onAdd(meal)
+                    } label: {
+                        Label("Add to \(meal.displayName)", systemImage: "plus.circle")
+                    }
+                    .accessibilityIdentifier("add-\(meal.rawValue)")
+                } header: {
+                    HStack {
+                        Text(meal.displayName)
+                        Spacer()
+                        Text(NutritionFormat.kcal(summary.total(for: meal).energyKcal))
+                            .monospacedDigit()
+                    }
+                }
+            }
+        }
+        .sheet(item: $editing) { entry in
+            AmountView(editing: entry, profileID: profileID)
+        }
+        .confirmationDialog(
+            "Delete Entry?",
+            isPresented: isConfirmingDeletion,
+            titleVisibility: .visible,
+            presenting: pendingDeletion
+        ) { entry in
+            Button("Delete", role: .destructive) { delete(entry) }
+            Button("Cancel", role: .cancel) {}
+        } message: { entry in
+            Text("“\(entry.name)” will be removed from this day.")
+        }
+        .errorAlert($error)
+    }
+
+    private var isConfirmingDeletion: Binding<Bool> {
+        Binding(
+            get: { pendingDeletion != nil },
+            set: { if !$0 { pendingDeletion = nil } }
+        )
+    }
+
+    private func delete(_ entry: DiaryEntry) {
+        do {
+            try DiaryStore(context: context, profileID: profileID).delete(entry)
+        } catch {
+            self.error = NutriFitError(error, operation: "delete the entry")
         }
     }
 }

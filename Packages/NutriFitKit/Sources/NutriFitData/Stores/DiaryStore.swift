@@ -61,16 +61,65 @@ public struct DiaryStore {
         )
     }
 
+    /// Totals of one day for this profile.
+    public func summary(on day: DayKey) throws -> DaySummary {
+        DaySummary(lines: try entries(on: day).map(\.line))
+    }
+
+    /// Logs `quantity` × `unit` of a food, recipe or custom meal. The nutrients are
+    /// calculated now and stored; the source is kept for later amount changes.
     @discardableResult
-    public func add(name: String, mealType: MealType, nutrients: Nutrients, on day: DayKey) throws -> DiaryEntry {
+    public func log(
+        _ source: DiaryItemSource,
+        name: String,
+        quantity: Double,
+        unit: String,
+        mealType: MealType,
+        on day: DayKey
+    ) throws -> DiaryEntry {
         let validName = try DiaryRules.validatedName(name)
-        let validNutrients = try Validation.validatedNutrients(nutrients)
-        let entry = DiaryEntry(profileID: profileID, day: day, mealType: mealType, name: validName, nutrients: validNutrients)
+        let result = try DiaryLogging.calculate(source, quantity: quantity, unit: unit)
+        let entry = DiaryEntry(profileID: profileID, day: day, mealType: mealType, name: validName, nutrients: result.nutrients)
+        try fill(entry, source: source, quantity: quantity, unit: unit, status: result.status)
         context.insert(entry)
         try context.saveOrRollback("save the diary entry")
         return entry
     }
 
+    /// Changes the amount (and optionally the meal or day), recalculating the
+    /// nutrients from the stored source.
+    public func changeAmount(
+        _ entry: DiaryEntry,
+        quantity: Double,
+        unit: String,
+        mealType: MealType? = nil,
+        day: DayKey? = nil
+    ) throws {
+        try ensureOwned(entry)
+        guard let source = entry.source else {
+            throw NutriFitError.invalidInput(field: "Amount", reason: "This entry has no amount to change.")
+        }
+        let result = try DiaryLogging.calculate(source, quantity: quantity, unit: unit)
+        entry.setNutrients(result.nutrients)
+        try fill(entry, source: source, quantity: quantity, unit: unit, status: result.status)
+        if let mealType {
+            entry.mealTypeRaw = mealType.rawValue
+        }
+        if let day {
+            entry.dayValue = day.rawValue
+        }
+        entry.updatedAt = Date()
+        try context.saveOrRollback("update the diary entry")
+    }
+
+    /// Logs one serving of a custom meal with the given nutrients.
+    @discardableResult
+    public func add(name: String, mealType: MealType, nutrients: Nutrients, on day: DayKey) throws -> DiaryEntry {
+        let validNutrients = try Validation.validatedNutrients(nutrients)
+        return try log(.custom(perServing: validNutrients), name: name, quantity: 1, unit: DiaryUnit.serving, mealType: mealType, on: day)
+    }
+
+    /// Replaces an entry with a custom meal (name and nutrients typed by the user).
     public func update(
         _ entry: DiaryEntry,
         name: String,
@@ -84,11 +133,29 @@ public struct DiaryStore {
         entry.name = validName
         entry.mealTypeRaw = mealType.rawValue
         entry.setNutrients(validNutrients)
+        try fill(entry, source: .custom(perServing: validNutrients), quantity: 1, unit: DiaryUnit.serving, status: .complete)
         if let day {
             entry.dayValue = day.rawValue
         }
         entry.updatedAt = Date()
         try context.saveOrRollback("update the diary entry")
+    }
+
+    private func fill(
+        _ entry: DiaryEntry,
+        source: DiaryItemSource,
+        quantity: Double,
+        unit: String,
+        status: CalculationStatus
+    ) throws {
+        do {
+            entry.sourceJSON = try JSONEncoder().encode(source)
+        } catch {
+            throw NutriFitError(error, operation: "save the diary entry")
+        }
+        entry.quantity = quantity
+        entry.unit = unit
+        entry.statusRaw = status.rawValue
     }
 
     public func delete(_ entry: DiaryEntry) throws {

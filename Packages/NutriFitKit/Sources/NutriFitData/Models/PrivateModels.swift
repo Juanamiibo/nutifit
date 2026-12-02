@@ -31,7 +31,8 @@ public final class Profile {
 ///
 /// The nutrients are a *snapshot* of what was eaten, taken when it was logged. If a
 /// shared recipe is later edited or deleted by the other user, past diary days do
-/// not change. (Phase 4 adds the quantity and a reference to the source item.)
+/// not change. The source (food, recipe or custom meal) is stored too, so the amount
+/// can be changed later and the nutrients recalculated from it.
 @Model
 public final class DiaryEntry {
     public var id: UUID = UUID()
@@ -45,6 +46,13 @@ public final class DiaryEntry {
     public var protein: Double = 0
     public var carbohydrates: Double = 0
     public var fat: Double = 0
+    /// Amount eaten, in `unit` (see `DiaryUnit`). Nil for entries without a source.
+    public var quantity: Double?
+    public var unit: String?
+    /// JSON of the `DiaryItemSource` this entry was logged from.
+    public var sourceJSON: Data?
+    /// `CalculationStatus.rawValue` of the nutrients (complete, estimated, partial).
+    public var statusRaw: String = CalculationStatus.complete.rawValue
     public var createdAt: Date = Date()
     public var updatedAt: Date = Date()
 
@@ -82,6 +90,24 @@ public final class DiaryEntry {
 
     public var nutrients: Nutrients {
         Nutrients(energyKcal: energyKcal, protein: protein, carbohydrates: carbohydrates, fat: fat)
+    }
+
+    public var source: DiaryItemSource? {
+        sourceJSON.flatMap { try? JSONDecoder().decode(DiaryItemSource.self, from: $0) }
+    }
+
+    public var status: CalculationStatus {
+        CalculationStatus(rawValue: statusRaw) ?? .complete
+    }
+
+    /// "150 g", "1 serving", or nil when the entry has no amount.
+    public var amountText: String? {
+        guard let quantity, let unit else { return nil }
+        return DiaryLogging.amountText(quantity: quantity, unit: unit)
+    }
+
+    public var line: DiaryLine {
+        DiaryLine(mealType: mealType, nutrients: nutrients, status: status)
     }
 
     func setNutrients(_ nutrients: Nutrients) {

@@ -7,7 +7,9 @@ import NutriFitData
 struct RecipeDetailView: View {
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
+    @Environment(ProfileSession.self) private var session
     @Query private var matches: [Recipe]
+    @State private var isAddingToDiary = false
     @State private var isEditing = false
     @State private var isConfirmingDeletion = false
     @State private var isConfirmingCalculation = false
@@ -29,6 +31,9 @@ struct RecipeDetailView: View {
                 }
                 .sheet(item: $linkingIngredient) { ingredient in
                     IngredientLinkView(ingredient: ingredient)
+                }
+                .sheet(isPresented: $isAddingToDiary) {
+                    addToDiarySheet(recipe)
                 }
                 .confirmationDialog("Delete Recipe?", isPresented: $isConfirmingDeletion, titleVisibility: .visible) {
                     Button("Delete", role: .destructive) { delete(recipe) }
@@ -70,6 +75,21 @@ struct RecipeDetailView: View {
                 LabeledContent("Servings", value: "\(recipe.servings)")
                 if let minutes = recipe.prepMinutes {
                     LabeledContent("Preparation Time", value: "\(minutes) min")
+                }
+            }
+
+            Section {
+                if recipe.facts.nutritionPerServing != nil {
+                    Button {
+                        isAddingToDiary = true
+                    } label: {
+                        Label("Add to Diary", systemImage: "plus.circle.fill")
+                    }
+                    .accessibilityIdentifier("addRecipeToDiaryButton")
+                } else {
+                    Text("Add nutrition values to log this recipe in the diary.")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
                 }
             }
 
@@ -115,6 +135,31 @@ struct RecipeDetailView: View {
                         Link(recipe.source, destination: url)
                     } else {
                         Text(recipe.source)
+                    }
+                }
+            }
+        }
+    }
+
+    /// Logs servings of this recipe for the active profile, today by default.
+    @ViewBuilder
+    private func addToDiarySheet(_ recipe: Recipe) -> some View {
+        if let profileID = session.activeProfileID, let perServing = recipe.facts.nutritionPerServing {
+            NavigationStack {
+                AmountView(
+                    target: LogTarget(
+                        name: recipe.title,
+                        source: .recipe(id: recipe.id, title: recipe.title, perServing: perServing, status: recipe.appliedCalculationStatus)
+                    ),
+                    profileID: profileID,
+                    day: DayKey.today(),
+                    mealType: recipe.mealType ?? MealType.suggested(at: Date())
+                ) {
+                    isAddingToDiary = false
+                }
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Cancel") { isAddingToDiary = false }
                     }
                 }
             }
