@@ -1,0 +1,106 @@
+// Smoke test of the web preview without a browser: renders every screen and
+// sheet in every phase and runs the main actions. Usage: node preview/app.test.js
+global.window = global;
+require('./catalog.js');
+require('./logic.js');
+require('./app.js');
+const { A, ui, phoneHTML, panelHTML, topSheet, LIVE, setBound } = window.NFApp;
+let failures = 0;
+const step = (name, fn) => {
+  try { fn(); } catch (e) { failures += 1; console.log('FAIL', name, '-', e.stack.split('\n').slice(0, 3).join(' | ')); }
+};
+const html = () => phoneHTML() + panelHTML();
+const expect = (name, cond) => { if (!cond) { failures += 1; console.log('FAIL', name); } };
+const bind = (b, value, ctx) => setBound({ dataset: { b, ctx }, value, type: 'text' });
+const S = () => window.NFApp.state;
+
+for (let phase = 1; phase <= 9; phase += 1) {
+  S().phase = phase;
+  ['home', 'recipes', 'diary', 'profile'].forEach((tab) => step(`phase ${phase} tab ${tab}`, () => { A.tab({ v: tab }); html(); }));
+}
+S().phase = 9;
+const lentils = S().recipes.find((r) => r.title === 'Lentejas con chorizo');
+const chicken = S().recipes.find((r) => r.title === 'Pollo con arroz');
+
+step('home shows today total', () => { A.tab({ v: 'home' }); expect('home has kcal', /kcal/.test(phoneHTML())); });
+step('recipe detail + calc', () => {
+  A.tab({ v: 'recipes' }); A.openRecipe({ id: chicken.id });
+  const h = phoneHTML();
+  expect('chicken offers Use Calculated Values', h.includes('Use Calculated Values'));
+  A.useCalc({ id: chicken.id });
+  expect('chicken calculated', chicken.nutritionSource === 'calculated' && chicken.calcStatus === 'estimated');
+  A.back();
+});
+step('lentils partial', () => { A.openRecipe({ id: lentils.id }); expect('lentils partial', phoneHTML().includes('Partial')); A.back(); });
+step('link ingredient', () => {
+  A.openRecipe({ id: chicken.id }); A.openLink({ id: chicken.id, i: 0 });
+  bind('query', 'pechuga de pollo'); expect('link results', LIVE.linkResults().includes('Chicken breast')); html();
+  A.offPreview(); html();
+  A.pushManual(); bind('m.kcal', '100'); bind('m.p', '20'); bind('m.c', '1'); bind('m.f', '2'); html();
+  A.useManual(); expect('manual linked', chicken.ingredients[0].food.reference === 'Entered manually');
+  A.back();
+});
+step('editor create + duplicate', () => {
+  A.openEditor({}); bind('title', 'pollo con ARROZ'); bind('kcal', '400'); bind('p', '30'); bind('c', '40'); bind('f', '10');
+  expect('editor foot', LIVE.editorFoot().includes('Whole recipe'));
+  A.saveRecipe(); expect('duplicate sheet', topSheet() && topSheet().type === 'duplicates'); html();
+  A.saveAnyway(); expect('saved', S().recipes.filter((r) => /pollo con arroz/i.test(r.title)).length === 2);
+});
+step('editor validation', () => { A.openEditor({}); A.saveRecipe(); expect('error shown', ui.error && ui.error.startsWith('Title')); html(); A.closeError(); A.closeSheet(); });
+step('edit keeps exact values', () => {
+  A.openEditor({ id: lentils.id }); const before = JSON.stringify(lentils.nutrition.values);
+  bind('title', 'Lentejas con chorizo (light)'); A.saveRecipe();
+  expect('exact values kept', JSON.stringify(lentils.nutrition.values) === before && lentils.nutritionSource === 'calculated');
+  expect('links kept', lentils.ingredients[0].food !== null);
+});
+step('filters', () => {
+  A.openFilters(); bind('maxKcal', '300'); A.applyFilters(); html();
+  expect('filtered list', !LIVE.recipeList().includes('Lentejas'));
+  A.clearFilters(); bind('recipes.search', 'oats', 'root'); expect('search', LIVE.recipeList().includes('Overnight oats')); bind('recipes.search', '', 'root');
+});
+step('favorite + delete', () => {
+  const r = S().recipes[S().recipes.length - 1]; A.toggleFav({ id: r.id }); expect('fav', r.favorite);
+  A.openRecipe({ id: r.id }); A.recipeMenu({ id: r.id }); html(); A.dialogAction({ i: 1 }); html(); A.dialogAction({ i: 0 });
+  expect('deleted', !S().recipes.includes(r));
+});
+step('diary add food', () => {
+  A.tab({ v: 'diary' }); A.today(); const before = S().diary.length;
+  A.openAdd({ meal: 'lunch' }); bind('query', 'huevos'); expect('results', LIVE.addResults().includes('Egg')); html();
+  A.pickFood({ id: 'usda:171287' }); html();
+  expect('egg units', topSheet().stack[0].d.unit === 'g');
+  A.segment({ b: 'a.unit', v: 'piece' }); A.quick({ v: 2 }); expect('preview', LIVE.amountPreview().includes('143 kcal'));
+  A.saveEntry(); expect('logged', S().diary.length === before + 1);
+});
+step('diary edit + delete', () => {
+  const e = S().diary[S().diary.length - 1];
+  A.editEntry({ id: e.id }); html(); A.quick({ v: 3 }); A.saveEntry(); expect('edited', Math.abs(e.n.kcal - 214.5) < 1e-9);
+  A.editEntry({ id: e.id }); A.deleteEntry(); html(); A.dialogAction({ i: 0 }); expect('entry deleted', !S().diary.includes(e));
+});
+step('diary custom + recipes + manual', () => {
+  A.openAdd({ meal: 'dinner' }); A.segment({ b: 'kind', v: 'custom' }); html();
+  bind('cname', 'Restaurant'); bind('ckcal', '800'); bind('cp', '30'); bind('cc', '50'); bind('cf', '40'); A.addCustom();
+  A.openAdd({ meal: 'snack' }); A.segment({ b: 'kind', v: 'recipes' }); html(); A.pickRecipe({ id: lentils.id }); html(); A.saveEntry();
+  A.openAdd({ meal: 'snack' }); A.pushManualAdd(); html(); bind('m.kcal', '50'); bind('m.p', '1'); bind('m.c', '10'); bind('m.f', '0'); bind('m.name', 'Fruit bar'); A.useManual(); html(); A.saveEntry();
+  expect('custom + recipe + manual logged', S().diary.some((e) => e.name === 'Restaurant') && S().diary.some((e) => e.name === 'Fruit bar'));
+});
+step('history views', () => { A.segment({ b: 'diary.view', v: 'week' }); expect('week chart', phoneHTML().includes('chart')); A.segment({ b: 'diary.view', v: 'month' }); html(); A.segment({ b: 'diary.view', v: 'day' }); A.day({ n: -1 }); html(); });
+step('add recipe to diary from detail', () => { A.tab({ v: 'recipes' }); A.openRecipe({ id: lentils.id }); A.addRecipeToDiary({ id: lentils.id }); expect('cancel shown', phoneHTML().includes('Cancel')); A.saveEntry(); A.back(); });
+step('profiles', () => {
+  A.tab({ v: 'profile' }); html(); A.openGoals(); bind('kcal', '2400'); A.saveGoals(); html();
+  A.addWater({ ml: 250 }); A.chooseFolder(); A.syncNow(); A.showConflict(); html(); A.resolveConflict(); A.backupNow(); A.restoreBackup(); A.closeDialog();
+  const dad = S().profiles[1]; A.switchProfile({ id: dad.id }); A.tab({ v: 'diary' }); html();
+  expect('dad diary separate', !phoneHTML().includes('Overnight oats'));
+  A.profileMenu({ id: dad.id }); A.dialogAction({ i: 1 }); A.dialogAction({ i: 0 }); expect('dad deleted', S().profiles.length === 1); html();
+  A.addProfile(); bind('name', 'juan'); A.saveProfile(); expect('duplicate name error', ui.error && ui.error.includes('Another profile')); A.closeError(); A.closeSheet();
+});
+step('import', () => {
+  A.tab({ v: 'recipes' }); A.openImport(); html();
+  bind('text', 'Hummus casero\n4 raciones · 10 min\n400 g garbanzos cocidos\n2 cucharadas de tahini\n1 diente de ajo\nTriturar todo con el zumo de limón y servir.');
+  A.parseImport(); const s = topSheet(); expect('import editor', s.type === 'editor' && s.d.title === 'Hummus casero' && s.d.servings === 4 && s.d.ingredients.split('\n').length === 3);
+  html(); A.closeSheet(); A.openImport(); A.creators(); bind('cname', 'Chef'); bind('curl', 'https://example.com/chef'); A.addCreator(); html(); A.closeSheet();
+  A.openImport(); bind('url', 'https://www.instagram.com/p/x'); A.readLink(); html(); A.closeSheet();
+});
+step('first run', () => { S().profiles = []; S().activeId = null; html(); bind('setup.name', 'Ana'); A.createFirstProfile(); expect('profile created', S().profiles.length === 1); html(); });
+
+console.log(failures ? `${failures} failure(s)` : 'All preview smoke checks passed');
+process.exit(failures ? 1 : 0);
