@@ -13,11 +13,22 @@ final class RecipeNutritionUITests: XCTestCase {
 
         // Recipe with two ingredients and no nutrition entered.
         app.buttons["newRecipeButton"].firstMatch.tap()
-        app.fill("recipeTitleField", with: "Chicken and Rice")
+
+        // Ingredients first, while no keyboard covers the lower part of the form.
         let ingredients = app.textViews["ingredientsEditor"]
         app.scrollUntilVisible(ingredients)
         ingredients.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5), "Ingredients editor has focus")
         ingredients.typeText("150 g chicken breast\n100 g rice")
+
+        // Back up to the title.
+        let title = app.textFields["recipeTitleField"]
+        var attempts = 6
+        while !(title.exists && title.isHittable) && attempts > 0 {
+            app.collectionViews.firstMatch.swipeDown()
+            attempts -= 1
+        }
+        app.fill("recipeTitleField", with: "Chicken and Rice")
         app.buttons["saveRecipeButton"].tap()
 
         app.staticTexts["Chicken and Rice"].tap()
