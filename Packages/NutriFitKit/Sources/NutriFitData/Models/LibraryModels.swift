@@ -29,6 +29,8 @@ public final class Recipe {
     public var mealTypeRaw: String?
     public var servings: Int = 1
     public var prepMinutes: Int?
+    /// `PrepMethod.rawValue` (Thermomix, Air Fryer, Oven...), or nil if not set.
+    public var prepMethodRaw: String?
     public var instructions: String = ""
     /// Nutrition as entered; all four nil when unknown. See `RecipeNutrition`.
     public var energyKcal: Double?
@@ -64,6 +66,32 @@ public final class Recipe {
 
     public var mealType: MealType? {
         mealTypeRaw.flatMap(MealType.init(rawValue:))
+    }
+
+    public var prepMethod: PrepMethod? {
+        prepMethodRaw.flatMap(PrepMethod.init(rawValue:))
+    }
+
+    /// Disliked foods found in this recipe (ingredient names and matched foods).
+    public func dislikedMatches(_ disliked: [String]) -> [String] {
+        guard !disliked.isEmpty else { return [] }
+        let texts = sortedIngredients.flatMap { ingredient -> [String] in
+            [ingredient.name] + (ingredient.food.map { [$0.name] + $0.aliases } ?? [])
+        }
+        return FoodPreferences.matches(disliked: disliked, in: texts)
+    }
+
+    /// This recipe as a meal suggestion candidate, if it has nutrition data.
+    public func suggestionCandidate(disliked: [String]) -> SuggestionCandidate? {
+        guard let perServing = facts.nutritionPerServing else { return nil }
+        return SuggestionCandidate(
+            id: id,
+            title: title,
+            perServing: perServing,
+            mealType: mealType,
+            category: category,
+            dislikedMatches: dislikedMatches(disliked)
+        )
     }
 
     public var nutrition: RecipeNutrition? {
@@ -112,6 +140,7 @@ public final class Recipe {
             isFavorite: isFavorite,
             servings: servings,
             prepMinutes: prepMinutes,
+            prepMethod: prepMethod,
             nutrition: nutrition
         )
     }
@@ -125,6 +154,7 @@ public final class Recipe {
             mealType: mealType,
             servings: servings,
             prepMinutes: prepMinutes,
+            prepMethod: prepMethod,
             ingredients: ingredientLines,
             instructions: instructions,
             nutrition: nutrition,
@@ -143,6 +173,7 @@ public final class Recipe {
         mealTypeRaw = draft.mealType?.rawValue
         servings = draft.servings
         prepMinutes = draft.prepMinutes
+        prepMethodRaw = draft.prepMethod?.rawValue
         instructions = draft.instructions
         energyKcal = draft.nutrition?.values.energyKcal
         protein = draft.nutrition?.values.protein

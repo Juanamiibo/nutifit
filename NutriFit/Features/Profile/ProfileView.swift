@@ -15,6 +15,33 @@ struct ProfileView: View {
     @State private var editorMode: ProfileEditorView.Mode?
     @State private var profilePendingDeletion: Profile?
     @State private var error: NutriFitError?
+    @State private var isEditingGoals = false
+
+    /// Goal, targets and preferences of the active profile.
+    private var goalsSection: some View {
+        let targets = activeProfile.targets
+        func value(_ number: Double?, _ unit: String) -> String {
+            number.map { "\(NumberInput.text($0)) \(unit)" } ?? "Not set"
+        }
+        return Section {
+            Button {
+                isEditingGoals = true
+            } label: {
+                LabeledContent("Goal", value: activeProfile.goal.displayName)
+            }
+            .accessibilityIdentifier("editGoalsButton")
+            LabeledContent("Calories", value: value(targets.energyKcal, "kcal"))
+            LabeledContent("Protein", value: value(targets.protein, "g"))
+            LabeledContent("Carbohydrates", value: value(targets.carbohydrates, "g"))
+            LabeledContent("Fat", value: value(targets.fat, "g"))
+            LabeledContent("Preferences", value: activeProfile.preferences.isEmpty ? "None" : activeProfile.preferences)
+            LabeledContent("Foods I Don't Like", value: activeProfile.dislikedFoods.isEmpty ? "None" : activeProfile.dislikedFoods)
+        } header: {
+            Text("Goals & Preferences")
+        } footer: {
+            Text("Personal reference values that you enter. Tap Goal to edit.")
+        }
+    }
 
     var body: some View {
         NavigationStack {
@@ -40,10 +67,15 @@ struct ProfileView: View {
                 } footer: {
                     Text("Each profile has its own private diary, goals and water records. Recipes are shared.")
                 }
+
+                goalsSection
             }
             .navigationTitle("Profile")
             .sheet(item: $editorMode) { mode in
                 ProfileEditorView(mode: mode)
+            }
+            .sheet(isPresented: $isEditingGoals) {
+                GoalsEditorView(profile: activeProfile)
             }
             .confirmationDialog(
                 "Delete Profile?",

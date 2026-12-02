@@ -18,10 +18,11 @@ struct RecipeLibraryTests {
         RecipeDraft(
             title: "Lentil stew",
             summary: "Hearty winter stew",
-            category: .thermomix,
+            category: .meals,
             mealType: .lunch,
             servings: 4,
             prepMinutes: 45,
+            prepMethod: .thermomix,
             ingredients: IngredientLineParser.parseList("300 g lentils\n1 chorizo\n2 carrots\n1 tbsp olive oil"),
             instructions: "Cook everything for 40 minutes.",
             nutrition: stewNutrition,
@@ -128,7 +129,7 @@ struct RecipeLibraryTests {
         #expect(try store.recipes(matching: filter).map(\.title) == ["Lentil stew"])
 
         filter = RecipeFilter()
-        filter.scope = .category(.thermomix)
+        filter.prepMethod = .thermomix
         filter.maxPrepMinutes = 60
         filter.minProteinPerServing = 20
         #expect(try store.recipes(matching: filter).map(\.title) == ["Lentil stew"])

@@ -59,6 +59,7 @@ public struct RecipeForm: Hashable, Sendable {
     public var mealType: MealType?
     public var servings = 1
     public var prepMinutes = ""
+    public var prepMethod: PrepMethod?
     public var ingredients = ""
     public var instructions = ""
     public var nutritionBasis: NutritionBasis = .perServing
@@ -89,6 +90,7 @@ public struct RecipeForm: Hashable, Sendable {
         mealType = draft.mealType
         servings = draft.servings
         prepMinutes = NumberInput.text(draft.prepMinutes)
+        prepMethod = draft.prepMethod
         ingredients = IngredientLineParser.format(draft.ingredients)
         instructions = draft.instructions
         if let nutrition = draft.nutrition {
@@ -129,6 +131,7 @@ public struct RecipeForm: Hashable, Sendable {
             mealType: mealType,
             servings: servings,
             prepMinutes: NumberInput.integer(prepMinutes, field: "Preparation time"),
+            prepMethod: prepMethod,
             ingredients: IngredientLineParser.parseList(ingredients),
             instructions: instructions,
             nutrition: nutrition(),

@@ -23,6 +23,8 @@ enum AppLaunch {
                 ? .inMemory
                 : .onDisk(directory: try PersistenceController.defaultStoreDirectory())
             let container = try PersistenceController.makeContainer(location: location)
+            // Thermomix used to be a category; it is now a preparation method.
+            _ = try? RecipeStore(context: container.mainContext).migrateLegacyThermomixCategory()
             return .ready(container, makeSession(isUITesting: isUITesting))
         } catch {
             return .failed(details: String(describing: error))

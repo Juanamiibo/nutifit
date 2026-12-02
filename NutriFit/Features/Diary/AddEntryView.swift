@@ -9,10 +9,11 @@ struct LogTarget: Hashable {
     let source: DiaryItemSource
 }
 
-/// Choose what to add to a meal: a food, a library recipe or a custom meal.
+/// Choose what to add to a meal: a library recipe (default) or a custom meal.
+/// (Individual foods are not offered here by the user's choice: a custom meal
+/// covers that case. The food catalog is used for recipe ingredients.)
 struct AddEntryView: View {
     enum Kind: String, CaseIterable, Identifiable {
-        case foods = "Foods"
         case recipes = "Recipes"
         case custom = "Custom"
         var id: String { rawValue }
@@ -23,7 +24,7 @@ struct AddEntryView: View {
     let mealType: MealType
 
     @Environment(\.dismiss) private var dismiss
-    @State private var kind: Kind = .foods
+    @State private var kind: Kind = .recipes
     @State private var query = ""
     @State private var path: [LogTarget] = []
 
@@ -37,21 +38,16 @@ struct AddEntryView: View {
                 }
                 .pickerStyle(.segmented)
                 .padding([.horizontal, .bottom])
+                .accessibilityIdentifier("addEntryKind")
 
                 switch kind {
-                case .foods:
-                    FoodPicker(query: $query) { path.append($0) }
                 case .recipes:
                     RecipePicker(query: query) { path.append($0) }
+                        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search recipes")
                 case .custom:
                     CustomMealForm(profileID: profileID, day: day, mealType: mealType) { dismiss() }
                 }
             }
-            .searchable(
-                text: $query,
-                placement: .navigationBarDrawer(displayMode: .always),
-                prompt: kind == .recipes ? "Search recipes" : "Search foods"
-            )
             .navigationTitle("Add to \(mealType.displayName)")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -64,99 +60,6 @@ struct AddEntryView: View {
                     dismiss()
                 }
             }
-        }
-    }
-}
-
-/// Local catalog results, Open Food Facts on request, and manual values.
-private struct FoodPicker: View {
-    @Binding var query: String
-    let onPick: (LogTarget) -> Void
-
-    @State private var onlineResults: [Food] = []
-    @State private var onlineMessage: String?
-    @State private var isSearchingOnline = false
-
-    var body: some View {
-        let results = FoodCatalog.search(query)
-        List {
-            if query.trimmingCharacters(in: .whitespaces).isEmpty {
-                Text("Search for a food, for example “chicken”, “arroz” or “yogur”.")
-                    .foregroundStyle(.secondary)
-            } else {
-                Section("Local Catalog") {
-                    if results.isEmpty {
-                        Text("No matches in the local catalog.").foregroundStyle(.secondary)
-                    }
-                    ForEach(results) { food in
-                        foodButton(food)
-                    }
-                }
-                Section {
-                    if isSearchingOnline {
-                        HStack {
-                            ProgressView()
-                            Text("Searching…").foregroundStyle(.secondary)
-                        }
-                    } else if onlineResults.isEmpty {
-                        Button {
-                            searchOnline()
-                        } label: {
-                            Label("Search Open Food Facts", systemImage: "globe")
-                        }
-                    }
-                    if let onlineMessage {
-                        Text(onlineMessage).font(.subheadline).foregroundStyle(.secondary)
-                    }
-                    ForEach(onlineResults) { food in
-                        foodButton(food)
-                    }
-                } header: {
-                    Text("Open Food Facts")
-                } footer: {
-                    Text("Packaged products, community data. Needs an internet connection.")
-                }
-            }
-            Section {
-                NavigationLink("Enter Values Manually") {
-                    ManualFoodView(ingredientName: query) { food in
-                        onPick(LogTarget(name: food.name, source: .food(food)))
-                    }
-                }
-            }
-        }
-        .onChange(of: query) {
-            onlineResults = []
-            onlineMessage = nil
-        }
-    }
-
-    private func foodButton(_ food: Food) -> some View {
-        Button {
-            onPick(LogTarget(name: food.name, source: .food(food)))
-        } label: {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(food.name).foregroundStyle(.primary)
-                Text("\(food.state == .unspecified ? "" : food.state.displayName + " · ")\(food.energySummary)")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-            }
-        }
-    }
-
-    private func searchOnline() {
-        let term = query
-        isSearchingOnline = true
-        onlineMessage = nil
-        Task {
-            do {
-                let results = try await OpenFoodFactsClient.search(term)
-                onlineResults = results
-                onlineMessage = results.isEmpty ? "No products with complete nutrition data found." : nil
-            } catch {
-                onlineMessage = NutriFitError(error, operation: "search Open Food Facts").errorDescription
-            }
-            isSearchingOnline = false
         }
     }
 }

@@ -1,10 +1,13 @@
 /// Main category of a recipe in the shared library.
 /// "Favorites" is not a category: it is any recipe marked as favorite.
+/// (Thermomix was a category before; it is now a `PrepMethod`.)
 public enum RecipeCategory: String, CaseIterable, Codable, Sendable, Identifiable {
     case breakfasts
     case meals
     case dinners
-    case thermomix
+
+    /// Raw value used by versions that stored Thermomix as a category.
+    public static let legacyThermomixRawValue = "thermomix"
 
     public var id: String { rawValue }
 
@@ -13,7 +16,33 @@ public enum RecipeCategory: String, CaseIterable, Codable, Sendable, Identifiabl
         case .breakfasts: "Breakfasts"
         case .meals: "Meals"
         case .dinners: "Dinners"
+        }
+    }
+}
+
+/// How a recipe is cooked.
+public enum PrepMethod: String, CaseIterable, Codable, Sendable, Identifiable {
+    case thermomix
+    case airFryer
+    case oven
+    case stovetop
+    case microwave
+    case grill
+    case slowCooker
+    case noCook
+
+    public var id: String { rawValue }
+
+    public var displayName: String {
+        switch self {
         case .thermomix: "Thermomix"
+        case .airFryer: "Air Fryer"
+        case .oven: "Oven"
+        case .stovetop: "Stovetop"
+        case .microwave: "Microwave"
+        case .grill: "Grill"
+        case .slowCooker: "Slow Cooker"
+        case .noCook: "No Cooking"
         }
     }
 }

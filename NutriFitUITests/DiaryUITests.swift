@@ -7,30 +7,31 @@ final class DiaryUITests: XCTestCase {
     }
 
     @MainActor
-    func testLogAFoodChangeTheAmountAndKeepProfilesSeparate() {
+    func testLogACustomMealChangeTheAmountAndKeepProfilesSeparate() {
         let app = XCUIApplication.launchWithProfile(named: "Juan")
         app.tabBars.firstMatch.buttons["Diary"].tap()
 
-        // Add 150 g of raw chicken breast to lunch: 150 × 1.20 = 180 kcal.
+        // A custom meal of 180 kcal at lunch. Recipes is the default kind.
         app.buttons["add-lunch"].tap()
-        let search = app.searchFields.firstMatch
-        XCTAssertTrue(search.waitForExistence(timeout: 5))
-        search.tap()
-        search.typeText("chicken breast")
-        app.element(containing: "Chicken breast, skinless, raw").tap()
-        app.buttons["quick-150"].tap()
-        app.buttons["saveEntryButton"].tap()
+        XCTAssertTrue(app.buttons["Recipes"].waitForExistence(timeout: 5))
+        app.buttons["Custom"].tap()
+        app.fill("customMealName", with: "Grilled chicken")
+        app.fill("customCalories", with: "180")
+        app.fill("customProtein", with: "34")
+        app.fill("customCarbohydrates", with: "0")
+        app.fill("customFat", with: "4")
+        app.buttons["addCustomMealButton"].tap()
 
-        XCTAssertTrue(app.element(containing: "150 g").waitForExistence(timeout: 5), "Entry shows its amount")
+        XCTAssertTrue(app.element(containing: "1 serving").waitForExistence(timeout: 5), "Entry shows its amount")
         XCTAssertTrue(app.element(containing: "180 kcal").exists, "Entry shows its calories")
         XCTAssertEqual(app.staticTexts["dayTotalKcal"].label, "180")
 
-        // Change the amount to 200 g: recalculated to 240 kcal.
-        app.element(containing: "Chicken breast, skinless, raw").tap()
-        app.buttons["quick-200"].tap()
+        // Change the amount to 2 servings: recalculated to 360 kcal.
+        app.element(containing: "Grilled chicken").tap()
+        app.buttons["quick-2"].tap()
         app.buttons["saveEntryButton"].tap()
-        XCTAssertTrue(app.element(containing: "240 kcal").waitForExistence(timeout: 5))
-        XCTAssertEqual(app.staticTexts["dayTotalKcal"].label, "240")
+        XCTAssertTrue(app.element(containing: "360 kcal").waitForExistence(timeout: 5))
+        XCTAssertEqual(app.staticTexts["dayTotalKcal"].label, "360")
 
         // The previous day is empty.
         app.buttons["previousDayButton"].tap()
@@ -49,7 +50,7 @@ final class DiaryUITests: XCTestCase {
         app.tabBars.firstMatch.buttons["Diary"].tap()
         XCTAssertTrue(app.staticTexts["dayTotalKcal"].waitForExistence(timeout: 5))
         XCTAssertEqual(app.staticTexts["dayTotalKcal"].label, "0", "Dad does not see Juan's entries")
-        XCTAssertFalse(app.element(containing: "Chicken breast").exists)
+        XCTAssertFalse(app.element(containing: "Grilled chicken").exists)
     }
 
     @MainActor

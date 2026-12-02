@@ -11,7 +11,7 @@ struct DiaryView: View {
 
     var body: some View {
         NavigationStack {
-            DayEntriesList(profileID: profile.id, day: day) { meal in
+            DayEntriesList(profileID: profile.id, day: day, targets: profile.targets) { meal in
                 addingTo = meal
             }
             .navigationTitle("Diary")
@@ -76,6 +76,7 @@ struct DayNavigator: View {
 struct DayEntriesList: View {
     let profileID: UUID
     let day: DayKey
+    let targets: NutritionTargets
     let onAdd: (MealType) -> Void
 
     @Environment(\.modelContext) private var context
@@ -84,7 +85,8 @@ struct DayEntriesList: View {
     @State private var pendingDeletion: DiaryEntry?
     @State private var error: NutriFitError?
 
-    init(profileID: UUID, day: DayKey, onAdd: @escaping (MealType) -> Void) {
+    init(profileID: UUID, day: DayKey, targets: NutritionTargets, onAdd: @escaping (MealType) -> Void) {
+        self.targets = targets
         self.profileID = profileID
         self.day = day
         self.onAdd = onAdd
@@ -101,7 +103,7 @@ struct DayEntriesList: View {
         let summary = DaySummary(lines: entries.map(\.line))
         List {
             Section {
-                DaySummaryCard(summary: summary)
+                DaySummaryCard(summary: summary, targets: targets)
             }
             ForEach(MealType.allCases) { meal in
                 Section {

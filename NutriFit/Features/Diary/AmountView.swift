@@ -25,14 +25,14 @@ struct AmountView: View {
     @State private var isConfirmingDeletion = false
 
     /// Add `target` to the diary.
-    init(target: LogTarget, profileID: UUID, day: DayKey, mealType: MealType, onDone: @escaping () -> Void) {
+    init(target: LogTarget, profileID: UUID, day: DayKey, mealType: MealType, quantity: Double? = nil, onDone: @escaping () -> Void) {
         mode = .add(target, day: day, onDone: onDone)
         name = target.name
         source = target.source
         self.profileID = profileID
         let unit = DiaryLogging.units(for: target.source).first ?? DiaryUnit.grams
         _unit = State(initialValue: unit)
-        _quantityText = State(initialValue: NumberInput.text(DiaryLogging.defaultQuantity(for: unit)))
+        _quantityText = State(initialValue: NumberInput.text(quantity ?? DiaryLogging.defaultQuantity(for: unit)))
         _mealType = State(initialValue: mealType)
     }
 

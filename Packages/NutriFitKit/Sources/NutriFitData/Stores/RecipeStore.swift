@@ -110,6 +110,26 @@ public struct RecipeStore {
         try context.saveOrRollback("save the calculated nutrition")
     }
 
+    /// Recipes saved when Thermomix was a category become category Meals with
+    /// preparation method Thermomix. Safe to run at every launch.
+    @discardableResult
+    public func migrateLegacyThermomixCategory() throws -> Int {
+        let legacy = RecipeCategory.legacyThermomixRawValue
+        let recipes = try context.fetchOrThrow(
+            FetchDescriptor<Recipe>(predicate: #Predicate<Recipe> { $0.categoryRaw == legacy }),
+            "update the recipe categories"
+        )
+        guard !recipes.isEmpty else { return 0 }
+        for recipe in recipes {
+            recipe.categoryRaw = RecipeCategory.meals.rawValue
+            if recipe.prepMethodRaw == nil {
+                recipe.prepMethodRaw = PrepMethod.thermomix.rawValue
+            }
+        }
+        try context.saveOrRollback("update the recipe categories")
+        return recipes.count
+    }
+
     public func setFavorite(_ recipe: Recipe, _ isFavorite: Bool) throws {
         try ensureExists(recipe)
         recipe.isFavorite = isFavorite

@@ -12,6 +12,7 @@ public struct RecipeDraft: Hashable, Sendable {
     public var mealType: MealType?
     public var servings: Int
     public var prepMinutes: Int?
+    public var prepMethod: PrepMethod?
     public var ingredients: [IngredientLine]
     public var instructions: String
     public var nutrition: RecipeNutrition?
@@ -30,6 +31,7 @@ public struct RecipeDraft: Hashable, Sendable {
         mealType: MealType? = nil,
         servings: Int = 1,
         prepMinutes: Int? = nil,
+        prepMethod: PrepMethod? = nil,
         ingredients: [IngredientLine] = [],
         instructions: String = "",
         nutrition: RecipeNutrition? = nil,
@@ -44,6 +46,7 @@ public struct RecipeDraft: Hashable, Sendable {
         self.mealType = mealType
         self.servings = servings
         self.prepMinutes = prepMinutes
+        self.prepMethod = prepMethod
         self.ingredients = ingredients
         self.instructions = instructions
         self.nutrition = nutrition

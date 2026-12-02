@@ -19,11 +19,34 @@ public final class Profile {
     public var id: UUID = UUID()
     public var name: String = ""
     public var createdAt: Date = Date()
+    /// `GoalType.rawValue`.
+    public var goalRaw: String = GoalType.maintenance.rawValue
+    /// Daily targets typed by the user; nil = not set.
+    public var targetKcal: Double?
+    public var targetProtein: Double?
+    public var targetCarbohydrates: Double?
+    public var targetFat: Double?
+    /// Free text, for example "vegetarian, high protein".
+    public var preferences: String = ""
+    /// Comma-separated foods this person does not like.
+    public var dislikedFoods: String = ""
 
     public init(id: UUID = UUID(), name: String, createdAt: Date = Date()) {
         self.id = id
         self.name = name
         self.createdAt = createdAt
+    }
+
+    public var goal: GoalType {
+        GoalType(rawValue: goalRaw) ?? .maintenance
+    }
+
+    public var targets: NutritionTargets {
+        NutritionTargets(energyKcal: targetKcal, protein: targetProtein, carbohydrates: targetCarbohydrates, fat: targetFat)
+    }
+
+    public var dislikedList: [String] {
+        FoodPreferences.items(dislikedFoods)
     }
 }
 

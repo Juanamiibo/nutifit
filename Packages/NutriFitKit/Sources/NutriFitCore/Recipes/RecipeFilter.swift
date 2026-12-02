@@ -11,6 +11,7 @@ public struct RecipeFacts: Hashable, Sendable, Identifiable {
     public var isFavorite: Bool
     public var servings: Int
     public var prepMinutes: Int?
+    public var prepMethod: PrepMethod?
     public var nutrition: RecipeNutrition?
 
     public init(
@@ -23,6 +24,7 @@ public struct RecipeFacts: Hashable, Sendable, Identifiable {
         isFavorite: Bool = false,
         servings: Int = 1,
         prepMinutes: Int? = nil,
+        prepMethod: PrepMethod? = nil,
         nutrition: RecipeNutrition? = nil
     ) {
         self.id = id
@@ -34,6 +36,7 @@ public struct RecipeFacts: Hashable, Sendable, Identifiable {
         self.isFavorite = isFavorite
         self.servings = servings
         self.prepMinutes = prepMinutes
+        self.prepMethod = prepMethod
         self.nutrition = nutrition
     }
 
@@ -48,6 +51,7 @@ public struct RecipeFacts: Hashable, Sendable, Identifiable {
             isFavorite: draft.isFavorite,
             servings: draft.servings,
             prepMinutes: draft.prepMinutes,
+            prepMethod: draft.prepMethod,
             nutrition: draft.nutrition
         )
     }
@@ -67,6 +71,7 @@ public struct RecipeFilter: Hashable, Sendable {
     public var searchText: String = ""
     public var scope: RecipeScope = .all
     public var mealType: MealType?
+    public var prepMethod: PrepMethod?
     public var maxCaloriesPerServing: Double?
     public var minProteinPerServing: Double?
     public var maxCarbohydratesPerServing: Double?
@@ -79,6 +84,7 @@ public struct RecipeFilter: Hashable, Sendable {
     public var activeFilterCount: Int {
         [
             mealType != nil,
+            prepMethod != nil,
             maxCaloriesPerServing != nil,
             minProteinPerServing != nil,
             maxCarbohydratesPerServing != nil,
@@ -90,6 +96,7 @@ public struct RecipeFilter: Hashable, Sendable {
     /// Removes the filters, keeping search text and scope.
     public mutating func clearFilters() {
         mealType = nil
+        prepMethod = nil
         maxCaloriesPerServing = nil
         minProteinPerServing = nil
         maxCarbohydratesPerServing = nil
@@ -105,6 +112,9 @@ public struct RecipeFilter: Hashable, Sendable {
         }
 
         if let mealType, recipe.mealType != mealType {
+            return false
+        }
+        if let prepMethod, recipe.prepMethod != prepMethod {
             return false
         }
         if let maxPrepMinutes {

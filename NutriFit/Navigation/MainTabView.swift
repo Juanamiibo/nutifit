@@ -19,7 +19,7 @@ struct MainTabView: View {
                 HomeView(profile: profile)
             }
             Tab("Recipes", systemImage: "book", value: AppTab.recipes) {
-                RecipesView()
+                RecipesView(profile: profile)
             }
             Tab("Diary", systemImage: "list.bullet.rectangle", value: AppTab.diary) {
                 DiaryView(profile: profile)

@@ -5,6 +5,7 @@ import NutriFitData
 
 /// The shared recipe library: scope chips, search, filters, list.
 struct RecipesView: View {
+    let profile: Profile
     @Environment(\.modelContext) private var context
     @Query private var recipes: [Recipe]
     @State private var filter = RecipeFilter()
@@ -93,7 +94,7 @@ struct RecipesView: View {
         } else {
             List(visible) { recipe in
                 NavigationLink(value: recipe.id) {
-                    RecipeRow(recipe: recipe)
+                    RecipeRow(recipe: recipe, disliked: profile.dislikedList)
                 }
                 .swipeActions(edge: .trailing) {
                     Button("Delete", systemImage: "trash", role: .destructive) {
@@ -172,6 +173,7 @@ private struct ScopeBar: View {
 /// One recipe in the list: title, key nutrition per serving, time, favorite star.
 struct RecipeRow: View {
     let recipe: Recipe
+    var disliked: [String] = []
 
     var body: some View {
         HStack(alignment: .firstTextBaseline) {
@@ -181,6 +183,12 @@ struct RecipeRow: View {
                 Text(subtitle)
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
+                let matches = recipe.dislikedMatches(disliked)
+                if !matches.isEmpty {
+                    Text("Contains: \(matches.joined(separator: ", "))")
+                        .font(.caption)
+                        .foregroundStyle(.orange)
+                }
             }
             Spacer()
             if recipe.isFavorite {

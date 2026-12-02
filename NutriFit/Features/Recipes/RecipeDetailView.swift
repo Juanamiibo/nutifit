@@ -73,6 +73,9 @@ struct RecipeDetailView: View {
                     LabeledContent("Meal Type", value: mealType.displayName)
                 }
                 LabeledContent("Servings", value: "\(recipe.servings)")
+                if let method = recipe.prepMethod {
+                    LabeledContent("Method", value: method.displayName)
+                }
                 if let minutes = recipe.prepMinutes {
                     LabeledContent("Preparation Time", value: "\(minutes) min")
                 }

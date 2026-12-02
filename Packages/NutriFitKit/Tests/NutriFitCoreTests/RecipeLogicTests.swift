@@ -83,7 +83,8 @@ struct RecipeFilterTests {
         prep: Int? = nil,
         perServing: Nutrients? = nil,
         ingredients: [String] = [],
-        summary: String = ""
+        summary: String = "",
+        method: PrepMethod? = nil
     ) -> RecipeFacts {
         RecipeFacts(
             id: UUID(),
@@ -95,6 +96,7 @@ struct RecipeFilterTests {
             isFavorite: favorite,
             servings: 2,
             prepMinutes: prep,
+            prepMethod: method,
             nutrition: perServing.map { RecipeNutrition(values: $0, basis: .perServing) }
         )
     }
@@ -105,8 +107,8 @@ struct RecipeFilterTests {
                    perServing: Nutrients(energyKcal: 350, protein: 15, carbohydrates: 50, fat: 9), ingredients: ["oats", "milk"]),
             recipe("Chicken curry", category: .dinners, mealType: .dinner, prep: 40,
                    perServing: Nutrients(energyKcal: 600, protein: 45, carbohydrates: 50, fat: 22), ingredients: ["chicken", "rice"]),
-            recipe("Lentil stew", category: .thermomix, mealType: .lunch, favorite: true, prep: 30,
-                   perServing: Nutrients(energyKcal: 450, protein: 25, carbohydrates: 60, fat: 8), ingredients: ["lentils", "chorizo"]),
+            recipe("Lentil stew", category: .meals, mealType: .lunch, favorite: true, prep: 30,
+                   perServing: Nutrients(energyKcal: 450, protein: 25, carbohydrates: 60, fat: 8), ingredients: ["lentils", "chorizo"], method: .thermomix),
             recipe("Mystery soup", category: .meals, summary: "Grandma's soup")
         ]
     }
@@ -123,8 +125,8 @@ struct RecipeFilterTests {
         var filter = RecipeFilter()
         filter.scope = .favorites
         #expect(titles(filter) == ["Lentil stew", "Overnight oats"])
-        filter.scope = .category(.thermomix)
-        #expect(titles(filter) == ["Lentil stew"])
+        filter.scope = .category(.meals)
+        #expect(titles(filter) == ["Lentil stew", "Mystery soup"])
         filter.scope = .category(.breakfasts)
         #expect(titles(filter) == ["Overnight oats"])
     }
@@ -156,6 +158,17 @@ struct RecipeFilterTests {
         var carbs = RecipeFilter()
         carbs.maxCarbohydratesPerServing = 50
         #expect(titles(carbs) == ["Chicken curry", "Overnight oats"])
+    }
+
+    @Test func preparationMethodFilter() {
+        var filter = RecipeFilter()
+        filter.prepMethod = .thermomix
+        #expect(titles(filter) == ["Lentil stew"])
+        #expect(filter.activeFilterCount == 1)
+        filter.prepMethod = .airFryer
+        #expect(titles(filter).isEmpty)
+        filter.clearFilters()
+        #expect(filter.prepMethod == nil)
     }
 
     @Test func prepTimeAndMealTypeFilters() {

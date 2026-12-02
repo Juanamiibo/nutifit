@@ -47,6 +47,26 @@ public struct ProfileStore {
         try context.saveOrRollback("rename the profile")
     }
 
+    /// Saves the goal, targets and food preferences of one profile.
+    public func updateGoals(
+        _ profile: Profile,
+        goal: GoalType,
+        targets: NutritionTargets,
+        preferences: String,
+        dislikedFoods: String
+    ) throws {
+        try ensureExists(profile)
+        let valid = try targets.validated()
+        profile.goalRaw = goal.rawValue
+        profile.targetKcal = valid.energyKcal
+        profile.targetProtein = valid.protein
+        profile.targetCarbohydrates = valid.carbohydrates
+        profile.targetFat = valid.fat
+        profile.preferences = preferences.trimmingCharacters(in: .whitespacesAndNewlines)
+        profile.dislikedFoods = FoodPreferences.items(dislikedFoods).joined(separator: ", ")
+        try context.saveOrRollback("save the goals")
+    }
+
     /// Deletes the profile together with all of its personal data (diary and water).
     /// Shared library recipes are not affected.
     public func delete(_ profile: Profile) throws {

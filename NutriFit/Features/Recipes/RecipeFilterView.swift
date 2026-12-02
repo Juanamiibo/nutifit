@@ -7,6 +7,7 @@ struct RecipeFilterView: View {
     @Environment(\.dismiss) private var dismiss
 
     @State private var mealType: MealType?
+    @State private var prepMethod: PrepMethod?
     @State private var maxCalories: String
     @State private var minProtein: String
     @State private var maxCarbohydrates: String
@@ -18,6 +19,7 @@ struct RecipeFilterView: View {
         _filter = filter
         let current = filter.wrappedValue
         _mealType = State(initialValue: current.mealType)
+        _prepMethod = State(initialValue: current.prepMethod)
         _maxCalories = State(initialValue: NumberInput.text(current.maxCaloriesPerServing))
         _minProtein = State(initialValue: NumberInput.text(current.minProteinPerServing))
         _maxCarbohydrates = State(initialValue: NumberInput.text(current.maxCarbohydratesPerServing))
@@ -35,6 +37,12 @@ struct RecipeFilterView: View {
                             Text(type.displayName).tag(MealType?.some(type))
                         }
                     }
+                    Picker("Method", selection: $prepMethod) {
+                        Text("Any").tag(PrepMethod?.none)
+                        ForEach(PrepMethod.allCases) { method in
+                            Text(method.displayName).tag(PrepMethod?.some(method))
+                        }
+                    }
                     InputRow(title: "Max Preparation Time", unit: "min", text: $maxMinutes, keyboard: .numberPad)
                 }
                 Section {
@@ -50,6 +58,7 @@ struct RecipeFilterView: View {
                 Section {
                     Button("Clear All Filters", role: .destructive) {
                         mealType = nil
+                        prepMethod = nil
                         maxCalories = ""
                         minProtein = ""
                         maxCarbohydrates = ""
@@ -77,6 +86,7 @@ struct RecipeFilterView: View {
         do {
             var updated = filter
             updated.mealType = mealType
+            updated.prepMethod = prepMethod
             updated.maxCaloriesPerServing = try NumberInput.decimal(maxCalories, field: "Max calories")
             updated.minProteinPerServing = try NumberInput.decimal(minProtein, field: "Min protein")
             updated.maxCarbohydratesPerServing = try NumberInput.decimal(maxCarbohydrates, field: "Max carbohydrates")

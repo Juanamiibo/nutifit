@@ -62,6 +62,12 @@ struct RecipeEditorView: View {
                             Text(type.displayName).tag(MealType?.some(type))
                         }
                     }
+                    Picker("Method", selection: $form.prepMethod) {
+                        Text("None").tag(PrepMethod?.none)
+                        ForEach(PrepMethod.allCases) { method in
+                            Text(method.displayName).tag(PrepMethod?.some(method))
+                        }
+                    }
                     Stepper("Servings: \(form.servings)", value: $form.servings, in: RecipeDraft.servingsRange)
                     InputRow(title: "Preparation Time", unit: "min", text: $form.prepMinutes, keyboard: .numberPad)
                 }
