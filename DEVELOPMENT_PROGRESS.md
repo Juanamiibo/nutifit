@@ -9,7 +9,7 @@ Estados: ✅ completada (todos sus criterios verificados) · 🟡 implementada, 
 | 1 | Fundamentos y almacenamiento local | ✅ Completada (CI run 46745946071) |
 | 2 | Biblioteca de recetas | ✅ Completada, versión básica (CI run 46751399989) |
 | 3 | Motor nutricional | ✅ Completada, versión básica (CI run 46933386517) |
-| 4 | Diario alimentario | ⏳ |
+| 4 | Diario alimentario | ✅ Completada, versión básica (CI run 46934186076) |
 | 5 | Perfiles independientes | ⏳ |
 | 6 | Historial y visualización | ⏳ |
 | 7 | Importación de recetas | ⏳ |
@@ -140,6 +140,45 @@ Correcciones: la prueba de interfaz no daba foco al editor de ingredientes (qued
 
 ---
 
+## Fase 4: Diario alimentario
+
+**Criterio de finalización:** el diario registra correctamente todos los alimentos y calcula los totales diarios a partir de ellos.
+
+### Implementado
+
+- **Cuatro comidas**: Breakfast, Lunch, Snack, Dinner.
+- **Añadir a una comida**:
+  - **Foods**: catálogo local, Open Food Facts (con conexión) o valores manuales.
+  - **Recipes**: recetas de la biblioteca con nutrición (las que no tienen datos aparecen desactivadas).
+  - **Custom**: comida personalizada con nombre y valores de una ración (por ejemplo, «Restaurant dinner»).
+- **Cantidades**: gramos, mililitros (solo si el alimento tiene densidad medida), unidades y lonchas (con el peso USDA citado), y fracciones o múltiplos de ración (0,5 · 1 · 1,5 · 2…). Solo se ofrecen las unidades que se pueden calcular; una cantidad imposible es un error, nunca una suposición. Vista previa de los nutrientes al escribir.
+- **Cada entrada guarda** la cantidad, la unidad, el estado (completo, estimado, parcial), los nutrientes consumidos y una copia de su origen. Al **cambiar la cantidad** se recalcula desde ese origen; si la receta se edita o se borra después (por ejemplo, el otro usuario), el historial no cambia y la cantidad se puede seguir modificando.
+- **Resumen por comida y diario** (`DaySummary`): calorías, proteínas, carbohidratos y grasas; avisa si hay datos parciales o estimados. El agua no se mezcla.
+- **Historial básico**: día anterior/siguiente, selector de fecha y «Today». Editar (cantidad, comida) y borrar entradas pasadas, con confirmación.
+- **Home**: resumen de hoy y las cuatro comidas con botón «+»; botón «+» general que sugiere la comida según la hora.
+- **Recipes**: botón «Add to Diary» en el detalle de cada receta.
+- Separación por perfil: todas las consultas del diario filtran por el perfil activo.
+
+### Pruebas
+
+| Conjunto | Total | Resultado |
+|---|---|---|
+| `NutriFitCoreTests` | 114 (15 nuevas: gramos, recálculo, ml con densidad, unidades y lonchas, raciones 0,5/1/2, receta parcial, comida personalizada, cantidades inválidas, unidades ofrecidas siempre calculables para los 145 alimentos, serialización del origen, resumen diario, comida sugerida por hora) | ✅ Windows y macOS |
+| `NutriFitDataTests` | 38 (6 nuevas: registrar alimento, cambiar cantidad/comida/día, receta editada y borrada sin afectar al diario, comida personalizada y resumen, separación por perfil, persistencia) | ✅ CI macOS |
+| `NutriFitUITests` | 7 (2 nuevas: 150 g de pollo → 180 kcal, cambiar a 200 g → 240 kcal, día anterior vacío, segundo perfil con diario vacío; receta 2 raciones + comida personalizada → total 1.400 kcal) | ✅ CI simulador iOS |
+| Compilación Debug y Release | – | ✅ sin avisos en el código del proyecto |
+
+Correcciones durante la fase (todas en pruebas, no en la app): un contenedor SwiftData liberado antes de tiempo en una prueba de datos; el total con separador de miles («1,400»); desplazamiento hasta los ingredientes tras añadir «Add to Diary».
+
+### Limitaciones conocidas
+
+- Historial semanal y mensual con gráficos: Fase 6.
+- Objetivos y progreso: Fase 5.
+- No hay «comidas guardadas» reutilizables ni lista de recientes (mejora futura).
+- No probado en un iPhone físico.
+
+---
+
 ## Decisiones técnicas importantes
 
 | Fecha | Decisión | Motivo |
@@ -159,6 +198,7 @@ Correcciones: la prueba de interfaz no daba foco al editor de ingredientes (qued
 | 2026-12-02 | Catálogo generado desde USDA SR Legacy como código Swift | Datos oficiales y trazables; sin archivos de recursos, funciona igual en Windows e iOS. |
 | 2026-12-02 | Copia del alimento guardada con cada ingrediente | Cálculo offline y estable aunque cambie la fuente. |
 | 2026-12-02 | El cálculo nunca se aplica solo | Requisito: conservar los valores manuales; el usuario decide. |
+| 2026-12-02 | Cada entrada del diario guarda una copia de su origen | Permite cambiar la cantidad y recalcular sin depender de que la receta o el alimento sigan igual. |
 
 ## Decisiones del usuario
 
@@ -173,4 +213,4 @@ Correcciones: la prueba de interfaz no daba foco al editor de ingredientes (qued
 
 ## Funcionalidades pendientes
 
-Todo lo correspondiente a las fases 4 a 10, y las limitaciones de la Fase 2 indicadas arriba.
+Todo lo correspondiente a las fases 5 a 10, y las limitaciones de la Fase 2 indicadas arriba.
