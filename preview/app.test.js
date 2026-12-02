@@ -63,25 +63,39 @@ step('favorite + delete', () => {
   A.openRecipe({ id: r.id }); A.recipeMenu({ id: r.id }); html(); A.dialogAction({ i: 1 }); html(); A.dialogAction({ i: 0 });
   expect('deleted', !S().recipes.includes(r));
 });
-step('diary add food', () => {
+step('diary add recipe (default kind)', () => {
   A.tab({ v: 'diary' }); A.today(); const before = S().diary.length;
-  A.openAdd({ meal: 'lunch' }); bind('query', 'huevos'); expect('results', LIVE.addResults().includes('Egg')); html();
-  A.pickFood({ id: 'usda:171287' }); html();
-  expect('egg units', topSheet().stack[0].d.unit === 'g');
-  A.segment({ b: 'a.unit', v: 'piece' }); A.quick({ v: 2 }); expect('preview', LIVE.amountPreview().includes('143 kcal'));
-  A.saveEntry(); expect('logged', S().diary.length === before + 1);
+  A.openAdd({ meal: 'lunch' }); expect('recipes is default', topSheet().d.kind === 'recipes');
+  bind('query', 'oats'); expect('recipe results', LIVE.addResults().includes('Overnight oats')); html();
+  const oats = S().recipes.find((r) => r.title === 'Overnight oats');
+  A.pickRecipe({ id: oats.id }); html();
+  expect('servings unit', topSheet().stack[0].d.unit === 'serving');
+  A.quick({ v: 1.5 }); A.saveEntry(); expect('logged', S().diary.length === before + 1);
 });
+step('method filter', () => {
+  A.tab({ v: 'recipes' }); A.openFilters(); bind('prepMethod', 'airFryer'); A.applyFilters();
+  expect('air fryer only', LIVE.recipeList().includes('Patatas en air fryer') && !LIVE.recipeList().includes('Lentejas'));
+  A.clearFilters(); A.tab({ v: 'diary' });
+});
+step('suggestions on home', () => {
+  A.tab({ v: 'home' }); const h = phoneHTML();
+  expect('ideas shown', h.includes('Ideas for'));
+  expect('disliked not suggested', !/Ideas for[\s\S]*Risotto de champiñones/.test(h.split('Meals')[1] || ''));
+  const m = h.match(/data-a="logSuggestion" data-id="([^"]+)" data-meal="([^"]+)" data-servings="([^"]+)"/);
+  expect('suggestion button', !!m);
+  if (m) { const before = S().diary.length; A.logSuggestion({ id: m[1], meal: m[2], servings: m[3] }); html(); A.saveEntry(); expect('suggestion logged', S().diary.length === before + 1); }
+});
+step('disliked marker in library', () => { A.tab({ v: 'recipes' }); expect('contains mushrooms', LIVE.recipeList().includes('Contains: mushrooms')); A.tab({ v: 'diary' }); });
 step('diary edit + delete', () => {
   const e = S().diary[S().diary.length - 1];
-  A.editEntry({ id: e.id }); html(); A.quick({ v: 3 }); A.saveEntry(); expect('edited', Math.abs(e.n.kcal - 214.5) < 1e-9);
+  A.editEntry({ id: e.id }); html(); A.quick({ v: 2 }); A.saveEntry(); expect('edited', Math.abs(e.n.kcal - 2 * e.source.perServing.kcal) < 1e-9);
   A.editEntry({ id: e.id }); A.deleteEntry(); html(); A.dialogAction({ i: 0 }); expect('entry deleted', !S().diary.includes(e));
 });
 step('diary custom + recipes + manual', () => {
   A.openAdd({ meal: 'dinner' }); A.segment({ b: 'kind', v: 'custom' }); html();
   bind('cname', 'Restaurant'); bind('ckcal', '800'); bind('cp', '30'); bind('cc', '50'); bind('cf', '40'); A.addCustom();
   A.openAdd({ meal: 'snack' }); A.segment({ b: 'kind', v: 'recipes' }); html(); A.pickRecipe({ id: lentils.id }); html(); A.saveEntry();
-  A.openAdd({ meal: 'snack' }); A.pushManualAdd(); html(); bind('m.kcal', '50'); bind('m.p', '1'); bind('m.c', '10'); bind('m.f', '0'); bind('m.name', 'Fruit bar'); A.useManual(); html(); A.saveEntry();
-  expect('custom + recipe + manual logged', S().diary.some((e) => e.name === 'Restaurant') && S().diary.some((e) => e.name === 'Fruit bar'));
+  expect('custom + recipe logged', S().diary.some((e) => e.name === 'Restaurant'));
 });
 step('history views', () => { A.segment({ b: 'diary.view', v: 'week' }); expect('week chart', phoneHTML().includes('chart')); A.segment({ b: 'diary.view', v: 'month' }); html(); A.segment({ b: 'diary.view', v: 'day' }); A.day({ n: -1 }); html(); });
 step('add recipe to diary from detail', () => { A.tab({ v: 'recipes' }); A.openRecipe({ id: lentils.id }); A.addRecipeToDiary({ id: lentils.id }); expect('cancel shown', phoneHTML().includes('Cancel')); A.saveEntry(); A.back(); });
