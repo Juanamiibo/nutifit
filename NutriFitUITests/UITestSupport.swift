@@ -25,12 +25,14 @@ extension XCUIApplication {
         field.typeText(text)
     }
 
-    /// Swipes the first scrollable list up until `element` exists and is hittable.
+    /// Swipes the first scrollable list up until `element` sits in the upper part
+    /// of the screen, clear of the keyboard and the home indicator.
     @MainActor
-    func scrollUntilVisible(_ element: XCUIElement, attempts: Int = 6) {
+    func scrollUntilVisible(_ element: XCUIElement, attempts: Int = 8) {
+        let screenHeight = windows.firstMatch.frame.height
         var remaining = attempts
-        while !(element.exists && element.isHittable) && remaining > 0 {
-            collectionViews.firstMatch.swipeUp()
+        while remaining > 0 && !(element.exists && element.isHittable && element.frame.minY < screenHeight * 0.45) {
+            collectionViews.firstMatch.swipeUp(velocity: .slow)
             remaining -= 1
         }
         XCTAssertTrue(element.exists, "Element not found after scrolling")
