@@ -8,7 +8,7 @@ Estados: ✅ completada (todos sus criterios verificados) · 🟡 implementada, 
 |---|---|---|
 | 1 | Fundamentos y almacenamiento local | ✅ Completada (CI run 46745946071) |
 | 2 | Biblioteca de recetas | ✅ Completada, versión básica (CI run 46751399989) |
-| 3 | Motor nutricional | ⏳ |
+| 3 | Motor nutricional | ✅ Completada, versión básica (CI run 46933386517) |
 | 4 | Diario alimentario | ⏳ |
 | 5 | Perfiles independientes | ⏳ |
 | 6 | Historial y visualización | ⏳ |
@@ -108,6 +108,38 @@ Corrección durante la fase: un error de concurrencia de Swift 6 en la etiqueta 
 
 ---
 
+## Fase 3: Motor nutricional
+
+**Criterio de finalización:** los resultados son correctos, las conversiones son coherentes y los datos incompletos se identifican correctamente.
+
+### Implementado
+
+- **Catálogo local de 145 alimentos** generado a partir de **USDA FoodData Central, SR Legacy** (dominio público), sin valores inventados: energía, proteína, carbohidratos y grasa por 100 g tal como se publican. Cada alimento cita su registro FDC. Alias en español para buscar («garbanzos cocidos», «pechuga de pollo»). Se regenera con `tools/catalog/` (ver su README).
+- **Estado del alimento**: crudo, cocinado, en conserva o procesado; se muestra siempre al elegir.
+- **Conversión de unidades**: masa (g, kg, mg); volumen (ml, cl, dl, l; cucharadita 5 ml, cucharada 15 ml, taza métrica 250 ml) **solo** si USDA midió la densidad de ese alimento (100 ml no se asumen 100 g); unidades y lonchas con el peso de una porción USDA citada («1 large» huevo = 50 g). Pellizco, lata o ración: no convertibles → pendiente.
+- **Motor** (`NutritionEngine`): calcula por ingrediente y por receta, total y por ración, a precisión completa. Estados: **Complete**, **Estimated** (se usaron densidades o pesos medios) y **Partial** (hay ingredientes pendientes; los totales son un mínimo).
+- **Coincidencia de ingredientes**: en el detalle de la receta, tocar un ingrediente → resultados del catálogo (nunca se asigna automáticamente), **Open Food Facts** opcional con conexión, o **valores manuales** por 100 g / 100 ml. Si falta el peso de una unidad o loncha, se puede introducir. Cada resultado muestra cuánto aportaría el ingrediente.
+- El alimento elegido se guarda **copiado** con el ingrediente: el cálculo funciona sin conexión y no cambia si cambia una base de datos.
+- **Valores manuales conservados**: el cálculo se ofrece en «Calculated from Ingredients» con el botón «Use Calculated Values»; si hay valores introducidos a mano, se pide confirmación. Editar los números los vuelve a marcar como manuales. Al editar una receta se conservan las coincidencias de los ingredientes cuyo nombre no cambia.
+- Sin redondeos intermedios; el editor conserva los valores exactos si no se tocan y escribe los tercios como fracción («1/3»).
+
+### Pruebas
+
+| Conjunto | Total | Dónde | Resultado |
+|---|---|---|---|
+| `NutriFitCoreTests` | 99 (23 nuevas: motor con casos conocidos —150 g pollo = 180 kcal; 250 ml leche = 157,3 kcal con densidad USDA; 1 cucharada de aceite = 121,1 kcal; 2 huevos; lonchas—, crudo/cocinado, pendientes, ml/g, estados, sin redondeo, raciones, catálogo coherente y fiel a USDA, búsqueda ES/EN, Open Food Facts, precisión del formulario) | Windows y macOS | ✅ |
+| `NutriFitDataTests` | 32 (8 nuevas: vincular, aplicar cálculo, valores manuales nunca sobrescritos, coincidencias conservadas al editar, valores tecleados → manuales, sin datos → error, alimento manual, persistencia) | CI, macOS | ✅ |
+| `NutriFitUITests` | 5 (1 nueva: vincular dos ingredientes del catálogo, ver «= 180 kcal», estado Complete, «Use Calculated Values» → 545 kcal) | CI, simulador iOS | ✅ |
+
+Correcciones: la prueba de interfaz no daba foco al editor de ingredientes (quedaba en el borde inferior de la pantalla); se corrigió el desplazamiento en la prueba.
+
+### Limitaciones conocidas
+
+- El catálogo es de EE. UU. (USDA); algunos productos españoles se buscan mejor en Open Food Facts o con valores manuales.
+- Open Food Facts depende de datos de la comunidad y de conexión; no se ha probado en un iPhone físico.
+
+---
+
 ## Decisiones técnicas importantes
 
 | Fecha | Decisión | Motivo |
@@ -124,6 +156,9 @@ Corrección durante la fase: un error de concurrencia de Swift 6 en la etiqueta 
 | 2026-12-01 | Desde la Fase 2 solo cambios de esquema aditivos | Los datos ya se usan de verdad; los cambios aditivos los migra SwiftData automáticamente. Cualquier otro cambio requerirá un plan de migración versionado. |
 | 2026-12-01 | Nutrición de receta guardada tal como se introdujo, con su base (ración/receta) | Sin conversiones ni redondeos guardados; los totales no cambian al cambiar las raciones si se introdujeron para toda la receta. |
 | 2026-12-01 | `RecipeDraft` como estructura común de receta | El editor y los importadores (Fase 7) producen lo mismo; una única validación. |
+| 2026-12-02 | Catálogo generado desde USDA SR Legacy como código Swift | Datos oficiales y trazables; sin archivos de recursos, funciona igual en Windows e iOS. |
+| 2026-12-02 | Copia del alimento guardada con cada ingrediente | Cálculo offline y estable aunque cambie la fuente. |
+| 2026-12-02 | El cálculo nunca se aplica solo | Requisito: conservar los valores manuales; el usuario decide. |
 
 ## Decisiones del usuario
 
@@ -138,4 +173,4 @@ Corrección durante la fase: un error de concurrencia de Swift 6 en la etiqueta 
 
 ## Funcionalidades pendientes
 
-Todo lo correspondiente a las fases 3 a 10, y las limitaciones de la Fase 2 indicadas arriba.
+Todo lo correspondiente a las fases 4 a 10, y las limitaciones de la Fase 2 indicadas arriba.
