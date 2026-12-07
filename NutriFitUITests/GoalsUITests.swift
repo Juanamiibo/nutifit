@@ -19,7 +19,9 @@ final class GoalsUITests: XCTestCase {
         app.fill("targetKcal", with: "2000")
         app.fill("targetProtein", with: "120")
         app.buttons["saveGoalsButton"].tap()
-        XCTAssertTrue(app.element(containing: "2000 kcal").waitForExistence(timeout: 5))
+        // The Profile list is long: the Calories row may be above the visible area.
+        XCTAssertTrue(app.buttons["editGoalsButton"].waitForExistence(timeout: 5))
+        app.scrollUpUntilVisible(app.element(containing: "2000 kcal"))
 
         // A dinner recipe of 600 kcal per serving.
         app.tabBars.firstMatch.buttons["Recipes"].tap()

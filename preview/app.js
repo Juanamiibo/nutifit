@@ -6,7 +6,7 @@
   const NF = window.NF;
   const CATALOG = window.NUTRIFIT_CATALOG || [];
   const STORE_KEY = 'nutrifit-preview-v2';
-  const BUILT = 6;
+  const BUILT = 9;
 
   // ---------- Helpers ----------
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -431,11 +431,11 @@
     if (P(9)) {
       const sh = state.shared;
       html += section(`Shared Recipe Library ${propTag(9)}`, sh
-        ? labeled('Folder', 'iCloud Drive › NutriFit Recipes') + labeled('Last Sync', new Date(sh.lastSync).toLocaleString('en-US', { hour: '2-digit', minute: '2-digit', day: 'numeric', month: 'short' })) + labeled('Pending Changes', sh.pending || 0) + btn('Sync Now', 'syncNow', {}, 'row accent left') + btn('Show Example Conflict', 'showConflict', {}, 'row accent left')
+        ? labeled('Folder', 'iCloud Drive › NutriFit Recipes') + labeled('Last Sync', new Date(sh.lastSync).toLocaleString('en-US', { hour: '2-digit', minute: '2-digit', day: 'numeric', month: 'short' })) + labeled('Result', sh.pending ? sh.pending + ' sent' : 'Up to date') + btn('Sync Now', 'syncNow', {}, 'row accent left') + btn('Show Example Conflict', 'showConflict', {}, 'row accent left')
         : btn('Choose Shared Folder…', 'chooseFolder', {}, 'row accent left'),
         'Create a folder in iCloud Drive, share it with the other Apple ID from the Files app, then choose it here on both iPhones. Only recipes are written there — never diaries, goals or water.');
       html += section(`Backup ${propTag(9)}`, labeled('Last Backup', state.backup ? new Date(state.backup).toLocaleString('en-US', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'Never') + btn('Back Up Now', 'backupNow', {}, 'row accent left') + btn('Restore from Backup…', 'restoreBackup', {}, 'row accent left'),
-        'A backup file of your private data in a private iCloud Drive folder you choose.');
+        'A file with your profile, goals, diary, water and the recipe library. Save it in a private iCloud Drive folder. Syncing is not a backup: a deletion is shared like any other change.');
     }
     html += section('', btn('Delete Profile', 'deleteMyProfile', {}, 'row red center'));
     return `<div class="screen">${nav({ title: 'Profile' })}<div class="content">${html}</div></div>`;
@@ -990,9 +990,9 @@
     { n: 4, name: 'Diario', built: true, items: ['Diary: un día cada vez, 4 comidas, totales y resumen.', 'Añadir recetas en raciones (por defecto) o comidas personalizadas.', 'Editar cantidad recalcula; borrar con confirmación.', 'Home con el día de hoy; «Add to Diary» en recetas.'], try: 'En Diary, «Add to Dinner» → elige una receta → 1,5 raciones.' },
     { n: 5, name: 'Perfiles y objetivos', built: true, items: ['Objetivo (Muscle Gain / Maintenance / Weight Loss) y macros objetivo introducidos a mano.', 'Anillo y barras de progreso en Home y Diary.', 'Home propone la próxima comida según la hora, con botón rápido y recetas que encajan con lo que queda de tus objetivos.', 'Alimentos que no te gustan (lista, uno por fila): esas recetas se ocultan en la biblioteca (se pueden mostrar) y nunca se sugieren.'], try: 'Home → «Next: …». Juan no quiere champiñones: en Recipes el risotto está oculto (botón al final para mostrarlo).' },
     { n: 6, name: 'Historial y gráficos', built: true, items: ['Diary con Day / Week / Month.', 'Barras por día de calorías, proteína, carbohidratos o grasa, con la línea de tu objetivo; días sin datos como huecos, no como 0.', 'Tocar una barra muestra ese día; si no, medias solo de días registrados.', 'Lista de días: abrir cualquiera para verlo o editarlo.'], try: 'Diary → Week → toca una barra.' },
-    { n: 7, name: 'Importar recetas', built: false, items: ['Primer mecanismo: pegar el texto de una receta → revisión en el editor antes de guardar.', 'Después, uno a uno: webs de recetas, archivos (TXT, PDF, DOCX) y creadores guardados.'], try: 'Recipes → icono de importar → pega una receta copiada de cualquier web.' },
-    { n: 8, name: 'Agua y notificaciones', built: false, items: ['Tarjeta de agua en Home con botones rápidos; cada registro se puede quitar si te equivocas.', 'Objetivo de agua.', 'Recordatorios de comidas (sus horas también deciden la «próxima comida» de Home), de agua y resumen diario.'], try: 'Home → +500 ml → Remove.' },
-    { n: 9, name: 'Biblioteca compartida', built: false, items: ['Elegir la carpeta compartida de iCloud Drive.', 'Estado de sincronización y conflictos (ejemplo).', 'Copia de seguridad y restauración de datos privados.'], try: 'Profile → Choose Shared Folder → Show Example Conflict.' },
+    { n: 7, name: 'Importar recetas', built: true, items: ['Primer mecanismo: pegar el texto de una receta (o «Paste from Clipboard») → se abre el editor con todo relleno para revisar antes de guardar.', 'Reconoce título, raciones, tiempo, ingredientes, pasos numerados, kcal/proteína/carbohidratos/grasa y la URL de origen (español o inglés).', 'Avisa de lo que falta o hay que comprobar (p. ej. «Check that the nutrition values are per serving»). Nunca inventa valores.', 'Después, uno a uno: webs de recetas, archivos (TXT, PDF, DOCX) y creadores guardados.'], try: 'Recipes → icono de importar → pega una receta copiada de cualquier web.' },
+    { n: 8, name: 'Agua y notificaciones', built: true, items: ['Agua opcional (Profile → Track Water): botones +250/+330/+500 ml en Home y Diary; cada registro se puede quitar si te equivocas.', 'Objetivo diario de agua (no cuenta calorías).', 'Profile → Reminders & Meal Times: horas de cada comida (también deciden la «próxima comida» de Home), recordatorios de comidas, de agua cada 1–4 h y resumen diario. Solo con tu permiso.'], try: 'Home → +500 ml → Remove.' },
+    { n: 9, name: 'Biblioteca compartida', built: true, items: ['Profile → Choose Shared Folder: una carpeta de iCloud Drive compartida desde Archivos con el Apple ID de la otra persona. Solo se escriben recetas.', 'Se sincroniza al abrir NutriFit y con «Sync Now»; muestra la última sincronización y el resultado.', 'Si la misma receta se cambió en los dos iPhone: aviso en la receta para elegir «Keep This iPhone\'s Version» o «Use the Other iPhone\'s Version».', 'Borrar se comparte; si el otro la editó mientras tanto, se conserva.', 'Copia de seguridad (archivo) y restauración con confirmación.'], try: 'Profile → Choose Shared Folder → Show Example Conflict.' },
   ];
   function panelHTML() {
     const ph = PHASES.find((p) => p.n === state.phase);

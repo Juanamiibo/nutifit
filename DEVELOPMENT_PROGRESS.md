@@ -220,6 +220,47 @@ Incidencias: GitHub no tuvo Macs Apple Silicon disponibles varias horas; se prob
 - Tocar una barra no se prueba automáticamente (gesto sobre el gráfico); probado en lógica y vista previa.
 - No probado en un iPhone físico.
 
+## Fase 7: Importación de recetas
+
+**Criterio de finalización:** una receta importada queda en revisión y nunca se guarda sin que el usuario la confirme.
+
+- **Primer mecanismo (decisión del usuario): texto pegado.** Recipes → icono de importar → pegar el texto (o «Paste from Clipboard») → «Review» abre el editor con los campos rellenos. No se guarda nada hasta pulsar «Save».
+- Reconoce encabezados en español e inglés (Ingredientes/Ingredients, Preparación/Instructions…), raciones, minutos u horas, kcal/proteína/carbohidratos/grasa, la URL como origen y pasos numerados (que no se confunden con ingredientes).
+- Indica lo que falta o hay que comprobar: «Nutrition», «Nutrition (only partly found)», «Check that the nutrition values are per serving», «Title», «Ingredients», «Instructions», «Servings». **Nunca inventa valores.**
+- Pendiente, uno a uno: webs de recetas, archivos (TXT, PDF, DOCX) y creadores guardados.
+
+## Fase 8: Agua y notificaciones
+
+**Criterio de finalización:** el agua se registra y se corrige, y los recordatorios se programan según los ajustes del perfil.
+
+- Agua **opcional** (Profile → Track Water) con objetivo diario (250–10 000 ml). Botones +250 / +330 / +500 ml en Home y en Diary. **Para corregir un error, cada registro tiene su botón de quitar.** El agua nunca cuenta calorías.
+- Profile → **Reminders & Meal Times**: horas de cada comida, recordatorios de comidas, de agua (cada 1–4 h entre dos horas, máx. 16) y resumen diario. Notificaciones locales, solo con permiso; si no hay permiso, se explica cómo activarlo.
+- Las **horas de comida** deciden la «próxima comida» que propone Home.
+
+## Fase 9: Biblioteca compartida y copias de seguridad
+
+**Criterio de finalización:** los cambios de recetas pasan de un iPhone al otro sin perder datos ni tocar los datos privados.
+
+- **Carpeta compartida de iCloud Drive** (sin cuenta de pago): se crea en Archivos, se comparte con el Apple ID de la otra persona y se elige en Profile → Choose Shared Folder en los dos iPhone. Se recuerda con un marcador de seguridad.
+- Un archivo JSON por receta (`recipe-<id>.json`). **Solo recetas**: nunca diario, objetivos ni agua.
+- Sincroniza al abrir NutriFit y con «Sync Now». Muestra la última sincronización y el resultado («2 new · 1 updated · 3 sent»).
+- **Vectores de versión** por iPhone: se distingue «más nuevo», «más antiguo» y «cambiado en los dos». En el último caso la receta muestra un aviso para elegir **Keep This iPhone's Version** o **Use the Other iPhone's Version**; nada se pierde sin elegir.
+- **Borrados**: se comparten con una marca de borrado; si el otro iPhone había editado la receta, la edición gana y se conserva.
+- **Copia de seguridad**: Profile → Back Up Now guarda un archivo con perfil, objetivos, diario, agua y recetas donde elijas (p. ej. una carpeta privada de iCloud Drive). **Restore** pide confirmación, reemplaza los datos privados y añade solo las recetas que falten (nunca sobrescribe).
+
+### Pruebas (Fases 7–9)
+
+| Conjunto | Nuevas |
+|---|---|
+| `NutriFitCoreTests` (163 en Windows) | Importador de texto (ES/EN, pasos, nutrición parcial, avisos), planificador de recordatorios, vectores de versión y plan de sincronización, formato de copia. |
+| `NutriFitDataTests` | Agua y ajustes del perfil; **dos iPhone simulados con una carpeta común**: crear e importar, privacidad de la carpeta, ediciones en ambos sentidos, conflicto (quedarse con la propia / con la otra), borrados, edición gana a borrado, cambios sin conexión; copia y restauración en un iPhone nuevo. |
+| `NutriFitUITests` | Importar texto pegado → revisar → guardar; agua: añadir y quitar un registro; Profile muestra carpeta compartida y copia. |
+
+### Limitaciones
+
+- La elección de carpeta y el guardado de la copia usan los diálogos del sistema, que no se pueden automatizar: se prueban en la capa de datos y en el plan de pruebas manual (Fase 10).
+- La sincronización con dos Apple ID reales no se ha probado todavía en iPhones físicos.
+
 ---
 
 ## Decisiones técnicas importantes
@@ -242,6 +283,9 @@ Incidencias: GitHub no tuvo Macs Apple Silicon disponibles varias horas; se prob
 | 2026-12-02 | Copia del alimento guardada con cada ingrediente | Cálculo offline y estable aunque cambie la fuente. |
 | 2026-12-02 | El cálculo nunca se aplica solo | Requisito: conservar los valores manuales; el usuario decide. |
 | 2026-12-02 | Cada entrada del diario guarda una copia de su origen | Permite cambiar la cantidad y recalcular sin depender de que la receta o el alimento sigan igual. |
+| 2026-12-07 | Sincronización por archivos JSON con vectores de versión | Funciona con una carpeta compartida de iCloud Drive sin cuenta de pago; detecta conflictos reales en lugar de perder cambios. |
+| 2026-12-07 | Marcas de borrado (`DeletedRecipe`) y «la edición gana al borrado» | Un borrado se propaga, pero nunca destruye trabajo hecho en el otro iPhone. |
+| 2026-12-07 | Copia de seguridad como un único archivo JSON elegido por el usuario | Sin servidores; restaurable en un iPhone nuevo; nunca sobrescribe recetas existentes. |
 
 ## Decisiones del usuario
 
@@ -251,6 +295,7 @@ Incidencias: GitHub no tuvo Macs Apple Silicon disponibles varias horas; se prob
 | 2026-12-01 | **GitHub**: mismo repositorio (`Juanamiibo/nutifit`). La rama del intento anterior pasa a llamarse `intento-1-fallido`; este desarrollo va en la rama `intento-2`. |
 | 2026-12-02 | Thermomix como método de preparación; añadir a comidas solo con Recipes y Custom. |
 | 2026-12-07 | Un perfil por iPhone; etiquetas de comida múltiples; ocultar recetas con alimentos que no gustan; próxima comida según la hora. |
+| 2026-12-07 | Importación: empezar solo con texto pegado y añadir los demás mecanismos uno a uno. |
 
 ## Errores conocidos
 
@@ -258,4 +303,4 @@ Incidencias: GitHub no tuvo Macs Apple Silicon disponibles varias horas; se prob
 
 ## Funcionalidades pendientes
 
-Todo lo correspondiente a las fases 7 a 10, y las limitaciones de la Fase 2 indicadas arriba.
+Fase 10 (revisión final, guía de instalación en los dos iPhone con AltStore, guía para compartir la carpeta y plan de pruebas manual con dos Apple ID). Importación desde webs y archivos. Las limitaciones indicadas arriba.
