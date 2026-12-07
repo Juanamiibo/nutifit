@@ -73,6 +73,24 @@ public struct ProfileStore {
         try context.saveOrRollback("save the goals")
     }
 
+    /// Turns water tracking on or off and sets the daily water goal.
+    public func updateWater(_ profile: Profile, enabled: Bool, goalMl: Double) throws {
+        try ensureExists(profile)
+        guard goalMl.isFinite, (250...10_000).contains(goalMl) else {
+            throw NutriFitError.invalidInput(field: "Water goal", reason: "Use a value from 250 to 10000 ml.")
+        }
+        profile.waterTrackingEnabled = enabled
+        profile.waterGoalMl = goalMl
+        try context.saveOrRollback("save the water settings")
+    }
+
+    /// Saves the reminder settings and meal times of the profile.
+    public func updateNotifications(_ profile: Profile, settings: NotificationSettings) throws {
+        try ensureExists(profile)
+        profile.notificationSettingsJSON = settings.encoded()
+        try context.saveOrRollback("save the notification settings")
+    }
+
     /// Deletes the profile together with all of its personal data (diary and water).
     /// Shared library recipes are not affected.
     public func delete(_ profile: Profile) throws {

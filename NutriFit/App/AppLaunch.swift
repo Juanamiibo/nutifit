@@ -41,4 +41,13 @@ enum AppLaunch {
         defaults.removePersistentDomain(forName: suite)
         return ProfileSession(defaults: defaults)
     }
+
+    /// Device settings (shared folder, device ID). UI tests use a throwaway domain.
+    static func deviceSettings(arguments: [String] = ProcessInfo.processInfo.arguments) -> UserDefaults {
+        guard arguments.contains(uiTestingArgument) else { return .standard }
+        let suite = "NutriFit.UITesting.Device"
+        let defaults = UserDefaults(suiteName: suite) ?? .standard
+        defaults.removePersistentDomain(forName: suite)
+        return defaults
+    }
 }

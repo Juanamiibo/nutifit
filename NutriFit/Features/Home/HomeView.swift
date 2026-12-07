@@ -83,6 +83,9 @@ private struct TodayOverview: View {
                 DaySummaryCard(summary: summary, targets: profile.targets)
             }
             nextMealSection(proposal)
+            if profile.waterTrackingEnabled {
+                WaterSection(profileID: profile.id, day: DayKey.today(), goalMl: profile.waterGoalMl)
+            }
             Section("Today's Meals") {
                 ForEach(MealType.allCases) { meal in
                     mealRow(meal, entries: entries.filter { $0.mealType == meal }, summary: summary)

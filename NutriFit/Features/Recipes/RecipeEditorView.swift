@@ -9,6 +9,8 @@ struct RecipeEditorView: View {
     enum Mode {
         case create
         case edit(Recipe)
+        /// A recipe read from text: shown for review; nothing is saved until Save.
+        case imported(ImportedRecipe)
     }
 
     /// A save waiting for the user's decision about possible duplicates.
@@ -36,12 +38,26 @@ struct RecipeEditorView: View {
             _form = State(initialValue: RecipeForm())
         case .edit(let recipe):
             _form = State(initialValue: RecipeForm(draft: recipe.draft))
+        case .imported(let imported):
+            _form = State(initialValue: RecipeForm(draft: imported.draft))
         }
     }
 
     var body: some View {
         NavigationStack {
             Form {
+                if case .imported(let imported) = mode {
+                    Section {
+                        Label("Imported. Review every field before saving.", systemImage: "square.and.arrow.down")
+                            .font(.subheadline.weight(.semibold))
+                        if !imported.missing.isEmpty {
+                            Text("To check or complete: \(imported.missing.joined(separator: ", ")).")
+                                .font(.subheadline)
+                                .foregroundStyle(.orange)
+                                .accessibilityIdentifier("importMissing")
+                        }
+                    }
+                }
                 Section {
                     TextField("Title", text: $form.title)
                         .font(.headline)
@@ -165,8 +181,8 @@ struct RecipeEditorView: View {
     }
 
     private var isCreating: Bool {
-        if case .create = mode { return true }
-        return false
+        if case .edit = mode { return false }
+        return true
     }
 
     private var nutritionFooter: String {
@@ -215,7 +231,7 @@ struct RecipeEditorView: View {
         let store = RecipeStore(context: context)
         do {
             switch mode {
-            case .create:
+            case .create, .imported:
                 try store.create(draft)
             case .edit(let recipe):
                 try store.update(recipe, with: draft)

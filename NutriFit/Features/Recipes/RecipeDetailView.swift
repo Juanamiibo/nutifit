@@ -49,6 +49,9 @@ struct RecipeDetailView: View {
 
     private func content(_ recipe: Recipe) -> some View {
         List {
+            if let theirs = recipe.syncConflict {
+                ConflictSection(recipe: recipe, theirs: theirs)
+            }
             if let data = recipe.imageData, let image = UIImage(data: data) {
                 Section {
                     Image(uiImage: image)
@@ -328,6 +331,47 @@ struct RecipeDetailView: View {
 }
 
 /// An ingredient with its matched food and contribution, or why it is pending.
+/// Shown when the recipe was changed on both iPhones before they synced:
+/// the user chooses which version stays (the other one is discarded).
+private struct ConflictSection: View {
+    let recipe: Recipe
+    let theirs: SharedRecipe
+
+    @Environment(\.modelContext) private var context
+    @Environment(SharedLibraryController.self) private var library
+    @State private var error: NutriFitError?
+
+    var body: some View {
+        Section {
+            Text("This recipe was also changed on the other iPhone (\(theirs.modifiedAt.formatted(date: .abbreviated, time: .shortened))). Choose which version to keep on both iPhones.")
+                .font(.subheadline)
+            LabeledContent("Other iPhone", value: summary(title: theirs.title, servings: theirs.servings, kcal: theirs.nutrition?.values.energyKcal))
+            Button("Keep This iPhone's Version") { resolve(keepThisIPhone: true) }
+                .accessibilityIdentifier("keepMineButton")
+            Button("Use the Other iPhone's Version") { resolve(keepThisIPhone: false) }
+                .accessibilityIdentifier("useTheirsButton")
+        } header: {
+            Label("Changed on Both iPhones", systemImage: "exclamationmark.arrow.triangle.2.circlepath")
+                .foregroundStyle(.orange)
+        }
+        .errorAlert($error)
+    }
+
+    private func summary(title: String, servings: Int, kcal: Double?) -> String {
+        var parts = [title, "\(servings) servings"]
+        if let kcal { parts.append(NutritionFormat.kcal(kcal)) }
+        return parts.joined(separator: " · ")
+    }
+
+    private func resolve(keepThisIPhone: Bool) {
+        do {
+            try library.resolveConflict(recipe, keepThisIPhone: keepThisIPhone, context: context)
+        } catch {
+            self.error = NutriFitError(error, operation: "resolve the conflict")
+        }
+    }
+}
+
 private struct IngredientRow: View {
     let ingredient: RecipeIngredient
 

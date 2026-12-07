@@ -30,6 +30,11 @@ public final class Profile {
     public var preferences: String = ""
     /// Comma-separated foods this person does not like.
     public var dislikedFoods: String = ""
+    /// Water tracking is optional.
+    public var waterTrackingEnabled: Bool = false
+    public var waterGoalMl: Double = 2000
+    /// JSON of `NotificationSettings` (reminders and meal times); nil = defaults.
+    public var notificationSettingsJSON: Data?
 
     public init(id: UUID = UUID(), name: String, createdAt: Date = Date()) {
         self.id = id
@@ -47,6 +52,10 @@ public final class Profile {
 
     public var dislikedList: [String] {
         FoodPreferences.items(dislikedFoods)
+    }
+
+    public var notificationSettings: NotificationSettings {
+        NotificationSettings.decoded(from: notificationSettingsJSON)
     }
 }
 

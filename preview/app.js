@@ -5,8 +5,8 @@
   'use strict';
   const NF = window.NF;
   const CATALOG = window.NUTRIFIT_CATALOG || [];
-  const STORE_KEY = 'nutrifit-preview-v1';
-  const BUILT = 5;
+  const STORE_KEY = 'nutrifit-preview-v2';
+  const BUILT = 6;
 
   // ---------- Helpers ----------
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -41,53 +41,51 @@
     const juan = newProfile('Juan');
     juan.goal = 'muscleGain'; juan.targets = { kcal: 2600, p: 150, c: 300, f: 80 }; juan.waterOn = true; juan.waterGoal = 2500;
     juan.prefs = 'High protein'; juan.dislikes = 'mushrooms';
-    const dad = newProfile('Dad');
-    dad.targets = { kcal: 2100, p: 110, c: 240, f: 70 };
-    const R = (o) => ({ id: uid(), summary: '', mealType: null, prepMinutes: null, prepMethod: null, instructions: '', nutrition: null, nutritionSource: 'manual', calcStatus: null, source: '', notes: '', favorite: false, image: null, createdAt: Date.now(), ...o });
+    const R = (o) => ({ id: uid(), summary: '', meals: [], prepMinutes: null, prepMethod: null, instructions: '', nutrition: null, nutritionSource: 'manual', calcStatus: null, source: '', notes: '', favorite: false, image: null, createdAt: Date.now(), ...o });
     const lentils = R({
-      title: 'Lentejas con chorizo', summary: 'Classic Spanish lentil stew.', category: 'meals', prepMethod: 'thermomix', mealType: 'lunch', servings: 4, prepMinutes: 45,
+      title: 'Lentejas con chorizo', summary: 'Classic Spanish lentil stew.', meals: ['lunch', 'dinner'], prepMethod: 'thermomix', servings: 4, prepMinutes: 45,
       ingredients: [ing('300 g lentejas', 'usda:172420'), ing('1 chorizo', 'usda:173859'), ing('2 zanahorias', 'usda:170393'), ing('1 cebolla', 'usda:170000'), ing('1 tbsp aceite de oliva', 'usda:171413'), ing('Sal', 'usda:173468')],
       instructions: '1. Pica la cebolla y las zanahorias y sofríelas con el aceite: 5 min / 120 °C / vel. 1.\n2. Añade el chorizo en rodajas y rehoga 3 min / 120 °C / giro inverso / vel. 1.\n3. Incorpora las lentejas lavadas, agua hasta cubrir (unos 900 ml) y sal.\n4. Cocina 35 min / 100 °C / giro inverso / vel. cuchara.\n5. Deja reposar 5 minutos antes de servir.', source: 'Family recipe',
     });
     const oats = R({
-      title: 'Overnight oats', category: 'breakfasts', prepMethod: 'noCook', mealType: 'breakfast', servings: 1, prepMinutes: 5, favorite: true,
+      title: 'Overnight oats', meals: ['breakfast', 'snack'], prepMethod: 'noCook', servings: 1, prepMinutes: 5, favorite: true,
       ingredients: [ing('60 g oats', 'usda:173904'), ing('200 ml milk', 'usda:171265'), ing('1 banana', 'usda:173944')],
       instructions: '1. Mix the oats and the milk in a jar.\n2. Slice half of the banana on top.\n3. Close and leave in the fridge overnight (at least 6 hours).\n4. In the morning, add the rest of the banana and stir.',
     });
     const chicken = R({
-      title: 'Pollo con arroz', category: 'meals', prepMethod: 'stovetop', mealType: 'lunch', servings: 2, prepMinutes: 30,
+      title: 'Pollo con arroz', meals: ['lunch', 'dinner'], prepMethod: 'stovetop', servings: 2, prepMinutes: 30,
       instructions: '1. Cook the rice in salted water for 17 minutes and drain.\n2. Cut the chicken into strips and season.\n3. Brown the chicken in the oil over high heat, 6–8 minutes.\n4. Mix with the rice and serve.',
       ingredients: [ing('300 g chicken breast', 'usda:171077'), ing('150 g rice', 'usda:168877'), ing('1 tbsp olive oil', 'usda:171413')],
     });
     const tortilla = R({
-      title: 'Tortilla de patatas', category: 'dinners', prepMethod: 'stovetop', mealType: 'dinner', servings: 4, prepMinutes: 40, favorite: true,
+      title: 'Tortilla de patatas', meals: ['lunch', 'dinner'], prepMethod: 'stovetop', servings: 4, prepMinutes: 40, favorite: true,
       instructions: '1. Peel and slice the potatoes and onion thinly.\n2. Fry them slowly in the oil for 20 minutes, until soft.\n3. Drain and mix with the beaten eggs and salt.\n4. Cook in a non-stick pan 4 minutes per side, turning with a plate.',
       ingredients: [ing('4 patatas'), ing('6 huevos'), ing('1 cebolla'), ing('100 ml aceite de oliva')],
       nutrition: { values: { kcal: 290, p: 10, c: 20, f: 18 }, basis: 'perServing' }, source: 'https://example.com/tortilla',
     });
     const cream = R({
-      title: 'Crema de calabacín', category: 'dinners', prepMethod: 'thermomix', mealType: 'dinner', servings: 3, prepMinutes: 25,
+      title: 'Crema de calabacín', meals: ['dinner'], prepMethod: 'thermomix', servings: 3, prepMinutes: 25,
       instructions: '1. Trocea el puerro y sofríe 5 min / 120 °C / vel. 1.\n2. Añade los calabacines troceados y 300 ml de agua: 20 min / 100 °C / vel. 1.\n3. Añade el quesito y tritura 1 min / vel. 5-10 progresivo.',
       ingredients: [ing('2 calabacines'), ing('1 puerro'), ing('1 quesito')],
       nutrition: { values: { kcal: 450, p: 18, c: 40, f: 22 }, basis: 'wholeRecipe' },
     });
     const salmon = R({
-      title: 'Salmón al horno con verduras', category: 'dinners', prepMethod: 'oven', mealType: 'dinner', servings: 2, prepMinutes: 30,
+      title: 'Salmón al horno con verduras', meals: ['dinner'], prepMethod: 'oven', servings: 2, prepMinutes: 30,
       ingredients: [ing('300 g salmón', 'usda:175167'), ing('1 calabacín', 'usda:169291'), ing('1 pimiento rojo', 'usda:170108'), ing('1 tbsp aceite de oliva', 'usda:171413')],
       instructions: '1. Preheat the oven to 200 °C.\n2. Cut the vegetables into pieces, season and drizzle with half of the oil.\n3. Roast the vegetables for 10 minutes.\n4. Add the salmon on top with the rest of the oil and roast 12–15 minutes more.',
     });
     const toast = R({
-      title: 'Tostadas con aguacate y huevo', category: 'breakfasts', prepMethod: 'stovetop', mealType: 'breakfast', servings: 1, prepMinutes: 10,
+      title: 'Tostadas con aguacate y huevo', meals: ['breakfast', 'dinner'], prepMethod: 'stovetop', servings: 1, prepMinutes: 10,
       ingredients: [ing('2 slices pan integral', 'usda:172688'), ing('1/2 aguacate', 'usda:171705'), ing('1 huevo', 'usda:171287')],
       instructions: '1. Toast the bread.\n2. Mash the avocado with a pinch of salt and spread it.\n3. Fry or poach the egg and place it on top.',
     });
     const fries = R({
-      title: 'Patatas en air fryer', category: 'meals', prepMethod: 'airFryer', mealType: 'lunch', servings: 2, prepMinutes: 25,
+      title: 'Patatas en air fryer', meals: ['lunch'], prepMethod: 'airFryer', servings: 2, prepMinutes: 25,
       ingredients: [ing('400 g patatas', 'usda:170026'), ing('1 tbsp aceite de oliva', 'usda:171413'), ing('1 tsp pimentón', 'usda:171329')],
       instructions: '1. Cut the potatoes into wedges and dry them well.\n2. Mix with the oil and paprika.\n3. Air fry at 200 °C for 20 minutes, shaking halfway.',
     });
     const risotto = R({
-      title: 'Risotto de champiñones', category: 'meals', prepMethod: 'stovetop', mealType: 'lunch', servings: 3, prepMinutes: 35,
+      title: 'Risotto de champiñones', meals: ['lunch'], prepMethod: 'stovetop', servings: 3, prepMinutes: 35,
       ingredients: [ing('250 g arroz', 'usda:168877'), ing('200 g champiñones', 'usda:169251'), ing('1 cebolla', 'usda:170000'), ing('40 g parmesano', 'usda:171247'), ing('1 l caldo de pollo', 'usda:174536')],
       instructions: '1. Sauté the onion and mushrooms.\n2. Add the rice and toast it for 2 minutes.\n3. Add the hot stock little by little, stirring, for 18 minutes.\n4. Finish with the parmesan off the heat.',
     });
@@ -95,7 +93,7 @@
       const c = recipeCalc(r);
       r.nutrition = { values: c.total, basis: 'wholeRecipe' }; r.nutritionSource = 'calculated'; r.calcStatus = c.status;
     });
-    const s = { phase: BUILT, profiles: [juan, dad], activeId: juan.id, recipes: [lentils, oats, chicken, tortilla, cream, salmon, toast, fries, risotto], diary: [], water: [], notes: {}, creators: [], shared: null, backup: null };
+    const s = { phase: BUILT, profiles: [juan], activeId: juan.id, recipes: [lentils, oats, chicken, tortilla, cream, salmon, toast, fries, risotto], diary: [], water: [], notes: {}, creators: [], shared: null, backup: null };
     const log = (p, day, meal, name, source, qty, unit) => {
       const r = NF.logCalc(source, qty, unit);
       s.diary.push({ id: uid(), profileId: p.id, day, meal, name, quantity: qty, unit, source, n: r.n, status: r.status, createdAt: Date.now() });
@@ -111,8 +109,6 @@
       if (back % 3 !== 1) log(juan, d, 'snack', 'Greek yogurt, nonfat', { type: 'food', food: food('usda:170894') }, 170, 'g');
       if (back !== 0) log(juan, d, 'dinner', 'Tortilla de patatas', recipeSource(tortilla), back % 4 ? 1 : 2, 'serving');
     }
-    log(dad, today(), 'breakfast', 'Bread, whole-wheat', { type: 'food', food: food('usda:172688') }, 2, 'slice');
-    log(dad, today(), 'lunch', 'Crema de calabacín', recipeSource(cream), 1, 'serving');
     [250, 500, 330].forEach((ml) => s.water.push({ id: uid(), profileId: juan.id, day: today(), ml, at: Date.now() }));
     return s;
   }
@@ -120,6 +116,13 @@
     try {
       const raw = localStorage.getItem(STORE_KEY);
       if (raw) return JSON.parse(raw);
+      // Data of the previous preview format is replaced by the new example; notes are kept.
+      const old = localStorage.getItem('nutrifit-preview-v1');
+      if (old) {
+        const fresh = seed();
+        fresh.notes = JSON.parse(old).notes || {};
+        return fresh;
+      }
     } catch (e) { /* storage unavailable: start from the example */ }
     return seed();
   }
@@ -233,37 +236,43 @@
       const ml = state.water.filter((w) => w.profileId === p.id && w.day === today()).reduce((a, w) => a + w.ml, 0);
       water = section(`Water ${propTag(8)}`, `<div class="row col"><div class="waterline"><b>${ml.toLocaleString('en-US')} ml</b><span>of ${p.waterGoal.toLocaleString('en-US')} ml</span></div>
         <i class="bar wide"><i style="width:${Math.min(100, (ml / p.waterGoal) * 100)}%;background:var(--cyan)"></i></i>
-        <div class="chips">${[250, 330, 500].map((v) => btn(`+${v} ml`, 'addWater', { ml: v }, 'chip')).join('')}</div></div>`, 'Water is tracked apart from calories.');
+        <div class="chips">${[250, 330, 500].map((v) => btn(`+${v} ml`, 'addWater', { ml: v }, 'chip')).join('')}</div></div>`
+        + state.water.filter((w) => w.profileId === p.id && w.day === today()).map((w) => `<div class="row"><span class="grow">${w.ml} ml <small class="muted">${new Date(w.at).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}</small></span>${btn('Remove', 'removeWater', { id: w.id }, 'link red')}</div>`).join(''),
+        'Logged too much? Remove that record. Water is tracked apart from calories.');
     }
     return `<div class="screen">${nav({ title: `Hi, ${p.name}`, right: btn(icon('plus'), 'openAdd', { meal: NF.suggestedMeal() }, 'icon') })}<div class="content">
-      ${section('', summaryCard(s, p))}${water}${section('Meals', meals)}${P(5) ? suggestionsHTML(p, entries, s) : ''}</div></div>`;
+      ${section('', summaryCard(s, p))}${P(5) ? nextMealHTML(p, entries, s) : ''}${water}${section("Today's Meals", meals)}</div></div>`;
   }
 
-  function suggestionsHTML(p, entries, s) {
+  function nextMealHTML(p, entries, s) {
     const t = p.targets;
-    if (!t.kcal) return section('', '<div class="row muted small">Set your daily targets in Profile to get recipe ideas for the rest of the day.</div>');
     const logged = new Set(entries.map((e) => e.meal));
+    const meal = NF.upcomingMeal(new Date(), logged);
+    if (!meal) return section('', '<div class="row muted">All meals are logged for today.</div>');
     const remainingMeals = NF.MEALS.map((m) => m.id).filter((m) => !logged.has(m));
-    const disliked = NF.prefItems(p.dislikes);
-    const candidates = state.recipes.map((r) => {
-      const n = NF.recipeNutrition(r); if (!n) return null;
-      const texts = r.ingredients.flatMap((i) => [i.name, ...(i.food ? [i.food.name, ...i.food.aliases] : [])]);
-      return { id: r.id, title: r.title, perServing: n.perServing, mealType: r.mealType, category: r.category, disliked: NF.dislikedMatches(disliked, texts) };
-    }).filter(Boolean);
-    return remainingMeals.map((meal) => {
+    let rows = btn(`${icon('plus')} Add ${mealName(meal)}`, 'openAdd', { meal }, 'row accent left b');
+    let foot = '';
+    if (!t.kcal) rows += '<div class="row muted small">Set your daily targets in Profile to get recipe ideas for this meal.</div>';
+    else {
       const budget = NF.mealBudget(meal, remainingMeals, t, s.total);
-      if (!budget) return '';
+      const disliked = NF.prefItems(p.dislikes);
+      const candidates = state.recipes.map((r) => {
+        const n = NF.recipeNutrition(r); if (!n) return null;
+        return { id: r.id, title: r.title, perServing: n.perServing, meals: r.meals, disliked: NF.dislikedMatches(disliked, recipeTexts(r)) };
+      }).filter(Boolean);
       const list = NF.suggest(meal, budget, t, candidates);
-      const rows = list.length ? list.map((x) => row(`<span class="two"><span><span>${esc(x.title)}</span><small>${esc(NF.amountText(x.servings, 'serving'))} · ${esc(NF.summary(x.n))}</small></span><span class="end"><small class="${x.fit >= 0.75 ? 'green' : ''}">${x.fit >= 0.75 ? 'Good fit' : 'Close fit'}</small></span></span>`, 'logSuggestion', { id: x.id, meal, servings: x.servings })).join('')
+      rows += list.length ? list.map((x) => row(`<span class="two"><span><span>${esc(x.title)}</span><small>${esc(NF.amountText(x.servings, 'serving'))} · ${esc(NF.summary(x.n))}</small></span><span class="end"><small class="${x.fit >= 0.75 ? 'green' : ''}">${x.fit >= 0.75 ? 'Good fit' : 'Close fit'}</small></span></span>`, 'logSuggestion', { id: x.id, meal, servings: x.servings })).join('')
         : '<div class="row muted small">No recipe in the library fits what is left for this meal.</div>';
-      return section(`Ideas for ${mealName(meal)}`, rows, `About ${NF.kcal(budget.kcal)} fits what is left of your targets.`);
-    }).join('');
+      foot = `About ${NF.kcal(budget.kcal)} fits what is left of your targets.`;
+    }
+    return section(`Next: ${mealName(meal)}`, rows, foot);
   }
+  const recipeTexts = (r) => r.ingredients.flatMap((i) => [i.name, ...(i.food ? [i.food.name, ...i.food.aliases] : [])]);
 
   function recipesScreen() {
     if (!P(2)) return `<div class="screen">${nav({ title: 'Recipes' })}<div class="content">${pending('Recipe Library', 'Creating, searching and filtering recipes is the next feature to be built.')}</div></div>`;
     const f = ui.root.recipes; const active = Object.values(f.filters).filter((v) => v != null && v !== '').length;
-    const scopes = [['all', 'All'], ['favorites', 'Favorites'], ...NF.CATEGORIES.map((c) => [c.id, c.name])];
+    const scopes = [['all', 'All'], ['favorites', 'Favorites'], ...NF.MEALS.map((m) => [m.id, m.name])];
     const under = `<div class="search"><input type="search" data-b="recipes.search" data-ctx="root" value="${esc(f.search)}" placeholder="Search recipes or ingredients" data-live="recipeList"></div>
       <div class="scopes">${scopes.map(([id, name]) => btn(name, 'scope', { v: id }, f.scope === id ? 'on' : '')).join('')}</div>`;
     const right = `${P(7) ? btn(icon('import'), 'openImport', {}, 'icon') : ''}${btn(icon('plus'), 'openEditor', {}, 'icon')}`;
@@ -274,19 +283,21 @@
     const f = ui.root.recipes;
     if (!state.recipes.length) return empty('No Recipes Yet', 'Recipes you add are kept in a library for both profiles.', btn('New Recipe', 'openEditor', {}, 'pill'));
     const list = NF.filterRecipes(state.recipes, { search: f.search, scope: f.scope, ...f.filters });
-    if (!list.length) return empty('No Matching Recipes', 'Try a different search, category or filter.', Object.keys(f.filters).length ? btn('Clear Filters', 'clearFilters', {}, 'pill') : '');
-    return section('', list.map((r) => {
+    if (!list.length) return empty('No Matching Recipes', 'Try a different search, meal or filter.', Object.keys(f.filters).length ? btn('Clear Filters', 'clearFilters', {}, 'pill') : '');
+    const hidden = P(5) ? list.filter((r) => dislikedIn(r)) : [];
+    const shown = f.showDisliked ? list : list.filter((r) => !hidden.includes(r));
+    const toggleRow = hidden.length ? section('', btn(f.showDisliked ? "Hide recipes with foods you don't like" : `Show ${hidden.length} hidden ${hidden.length === 1 ? 'recipe' : 'recipes'} with foods you don't like`, 'toggleDisliked', {}, 'row accent left'), "Set in Profile › Foods I Don't Like.") : '';
+    return section('', shown.map((r) => {
       const n = NF.recipeNutrition(r); const parts = [];
       if (n) { parts.push(NF.kcal(n.perServing.kcal)); parts.push(`${NF.grams(n.perServing.p)} protein`); if (P(3) && r.nutritionSource === 'calculated' && r.calcStatus === 'partial') parts.push('Partial'); } else parts.push('No nutrition data');
       if (r.prepMinutes != null) parts.push(`${r.prepMinutes} min`);
       const dislike = P(5) && dislikedIn(r);
-      return row(`<span class="two"><span><span class="t b">${esc(r.title)}</span><small>${esc(parts.join(' · '))}</small>${dislike ? `<small class="orange">Contains: ${esc(dislike)} ${propTag(5)}</small>` : ''}</span>${r.favorite ? `<span class="fav">${icon('star')}</span>` : ''}</span>`, 'openRecipe', { id: r.id }, true);
-    }).join(''));
+      return row(`<span class="two"><span><span class="t b">${esc(r.title)}</span>${r.meals.length ? `<small class="accentText">${esc(NF.mealTagText(r.meals))}</small>` : ''}<small>${esc(parts.join(' · '))}</small>${dislike ? `<small class="orange">Contains ${esc(dislike)} · a food you don't like</small>` : ''}</span>${r.favorite ? `<span class="fav">${icon('star')}</span>` : ''}</span>`, 'openRecipe', { id: r.id }, true);
+    }).join('')) + toggleRow;
   }
   function dislikedIn(r) {
     const p = profile(); if (!p || !p.dislikes) return '';
-    const texts = r.ingredients.flatMap((i) => [i.name, ...(i.food ? [i.food.name, ...i.food.aliases] : [])]);
-    return NF.dislikedMatches(NF.prefItems(p.dislikes), texts).join(', ');
+    return NF.dislikedMatches(NF.prefItems(p.dislikes), recipeTexts(r)).join(', ');
   }
 
   function recipeDetail(id) {
@@ -294,7 +305,7 @@
     if (!r) return `<div class="screen">${nav({ title: '', large: false, back: 'Recipes' })}<div class="content">${empty('Recipe Not Found', 'It may have been deleted.')}</div></div>`;
     const right = `${btn(icon('star', r.favorite ? 'filled' : ''), 'toggleFav', { id }, 'icon gold')}${btn(icon('more'), 'recipeMenu', { id }, 'icon')}`;
     const n = NF.recipeNutrition(r);
-    const info = [labeled('Category', catName(r.category)), r.mealType ? labeled('Meal Type', mealName(r.mealType)) : '', r.prepMethod ? labeled('Method', methodName(r.prepMethod)) : '', labeled('Servings', r.servings), r.prepMinutes != null ? labeled('Preparation Time', `${r.prepMinutes} min`) : ''].join('');
+    const info = [labeled('Meals', r.meals.length ? NF.mealTagText(r.meals) : 'Not set'), r.prepMethod ? labeled('Method', methodName(r.prepMethod)) : '', labeled('Servings', r.servings), r.prepMinutes != null ? labeled('Preparation Time', `${r.prepMinutes} min`) : ''].join('');
     let html = '';
     if (r.image) html += `<div class="hero"><img src="${esc(r.image)}" alt=""></div>`;
     html += section('', `<div class="row col"><span class="title2">${esc(r.title)}</span>${r.summary ? `<span class="muted">${esc(r.summary)}</span>` : ''}</div>${info}`);
@@ -357,41 +368,56 @@
     }).join('');
   }
   function historyView(view) {
-    const p = profile(); const n = view === 'week' ? 7 : 30;
+    const p = profile(); const n = view === 'week' ? 7 : 30; const d = ui.root.diary;
+    const metric = d.metric || 'kcal';
+    const metricName = { kcal: 'Calories', p: 'Protein', c: 'Carbs', f: 'Fat' }[metric];
+    const fmt = (v) => (metric === 'kcal' ? NF.kcal(v) : NF.grams(v));
     const days = Array.from({ length: n }, (_, i) => NF.addDays(today(), i - n + 1));
     const totals = days.map((k) => { const es = entriesOn(k); return es.length ? NF.daySummary(es) : null; });
     const logged = totals.filter(Boolean);
     const avg = logged.length ? NF.scale(NF.total(logged.map((t) => t.total)), 1 / logged.length) : null;
-    const goal = p.targets.kcal;
-    const max = Math.max(goal || 0, ...logged.map((t) => t.total.kcal), 1) * 1.1;
+    const goal = p.targets[metric];
+    const max = Math.max(goal || 0, ...logged.map((t) => t.total[metric]), 1) * 1.1;
     const W = 340; const H = 170; const bw = (W - 30) / n;
     const bars = totals.map((t, i) => {
       const x = 28 + i * bw;
       if (!t) return `<rect x="${x + bw * 0.2}" y="${H - 22}" width="${bw * 0.6}" height="2" class="gap"/>`;
-      const h = ((H - 30) * t.total.kcal) / max;
-      return `<rect x="${x + bw * 0.15}" y="${H - 20 - h}" width="${bw * 0.7}" height="${h}" rx="${Math.min(4, bw / 4)}" class="${t.partial ? 'barp' : 'barv'}"/>`;
+      const h = ((H - 30) * t.total[metric]) / max;
+      const dim = d.selected && d.selected !== days[i] ? ' style="opacity:.35"' : '';
+      return `<rect data-a="selectBar" data-day="${days[i]}" x="${x + bw * 0.1}" y="${H - 20 - h}" width="${bw * 0.8}" height="${h}" rx="${Math.min(4, bw / 4)}" class="${t.partial ? 'barp' : 'barv'}"${dim}/>`;
     }).join('');
     const gy = goal ? H - 20 - ((H - 30) * goal) / max : null;
     const labels = days.map((k, i) => (n === 7 || i % 5 === 4 || i === n - 1) ? `<text x="${28 + i * bw + bw / 2}" y="${H - 5}" text-anchor="middle">${n === 7 ? NF.dayDate(k).toLocaleDateString('en-US', { weekday: 'narrow' }) : NF.dayDate(k).getDate()}</text>` : '').join('');
-    const svg = `<svg class="chart" viewBox="0 0 ${W} ${H}">${gy !== null ? `<line x1="24" x2="${W}" y1="${gy}" y2="${gy}" class="goal"/><text x="${W - 2}" y="${gy - 4}" text-anchor="end" class="gl">Goal ${NF.kcal(goal)}</text>` : ''}${bars}${labels}</svg>`;
-    const inGoal = goal ? logged.filter((t) => Math.abs(t.total.kcal - goal) <= goal * 0.1).length : null;
-    return section(`Calories · last ${n} days ${propTag(6)}`, `<div class="row col">${svg}</div>`, `${logged.length} of ${n} days logged. Days without entries are shown as gaps, not as 0 kcal.`)
-      + section('Daily Average (logged days only)', avg ? [labeled('Calories', NF.kcal(avg.kcal)), labeled('Protein', NF.grams(avg.p)), labeled('Carbohydrates', NF.grams(avg.c)), labeled('Fat', NF.grams(avg.f)), goal ? labeled('Days within 10% of goal', `${inGoal} of ${logged.length}`) : ''].join('') : '<div class="row muted">No data in this period.</div>');
+    const svg = `<svg class="chart" viewBox="0 0 ${W} ${H}">${gy !== null ? `<line x1="24" x2="${W}" y1="${gy}" y2="${gy}" class="goal"/><text x="${W - 2}" y="${gy - 4}" text-anchor="end" class="gl">Target ${fmt(goal)}</text>` : ''}${bars}${labels}</svg>`;
+    const inGoal = goal ? logged.filter((t) => Math.abs(t.total[metric] - goal) <= goal * 0.1).length : null;
+    const picker = `<div class="row">${seg('diary.metric', metric, [['kcal', 'Calories'], ['p', 'Protein'], ['c', 'Carbs'], ['f', 'Fat']])}</div>`;
+    let detail;
+    const si = d.selected ? days.indexOf(d.selected) : -1;
+    if (si >= 0) {
+      const t = totals[si];
+      detail = section(NF.dayDate(d.selected).toLocaleDateString('en-US', { weekday: 'long', day: 'numeric', month: 'long' }),
+        (t ? [labeled('Calories', NF.kcal(t.total.kcal)), labeled('Protein', NF.grams(t.total.p)), labeled('Carbohydrates', NF.grams(t.total.c)), labeled('Fat', NF.grams(t.total.f)), labeled('Entries', t.count)].join('') : '<div class="row muted">No entries this day.</div>')
+        + btn('Open This Day', 'openDay', { day: d.selected }, 'row accent left') + btn('Show Averages', 'clearBar', {}, 'row accent left'));
+    } else {
+      detail = section('Daily Average (logged days only)', avg ? [labeled('Calories', NF.kcal(avg.kcal)), labeled('Protein', NF.grams(avg.p)), labeled('Carbohydrates', NF.grams(avg.c)), labeled('Fat', NF.grams(avg.f)), goal ? labeled('Days within 10% of target', `${inGoal} of ${logged.length}`) : ''].join('') : '<div class="row muted">No data in this period.</div>');
+    }
+    const list = days.slice().reverse().map((k) => { const i = days.indexOf(k); const t = totals[i];
+      return row(`<span class="two"><span>${NF.dayDate(k).toLocaleDateString('en-US', { weekday: 'short', day: 'numeric', month: 'short' })}</span><span class="${t ? '' : 'muted'}">${t ? fmt(t.total[metric]) : 'No entries'}</span></span>`, 'openDay', { day: k }); }).join('');
+    return section(`${metricName} · last ${n} days`, picker + `<div class="row col">${svg}</div>`, `${logged.length} of ${n} days logged. Tap a bar to see that day. Days without entries are gaps, not 0.`)
+      + detail + section('Days', list);
   }
 
   function profileScreen() {
     const p = profile();
-    const head = `<div class="row phead"><span class="avatar">${esc(initials(p.name))}</span><span class="grow col"><span class="title3">${esc(p.name)}</span><span class="muted small">Active profile</span></span>${btn('Edit', 'renameProfile', { id: p.id }, 'link')}</div>`;
-    const list = state.profiles.map((q) => `<div class="row"><button class="grow plain" data-a="switchProfile" data-id="${q.id}">${esc(q.name)}</button>${q.id === p.id ? `<span class="accentText">${icon('check')}</span>` : ''}${btn(icon('more'), 'profileMenu', { id: q.id }, 'icon small')}</div>`).join('')
-      + (state.profiles.length < 2 ? btn(`${icon('plus')} Add Profile`, 'addProfile', {}, 'row accent left') : '');
-    let html = section('', head) + section('Profiles', list, 'Each profile has its own private diary, goals and water records. Recipes are shared.');
+    const head = `<div class="row phead"><span class="avatar">${esc(initials(p.name))}</span><span class="grow col"><span class="title3">${esc(p.name)}</span><span class="muted small">This iPhone</span></span>${btn('Edit', 'renameProfile', { id: p.id }, 'link')}</div>`;
+    let html = section('', head, 'Your diary, goals and water records stay private on this iPhone. The recipe library is shared.');
     if (P(5)) {
       const goalNames = { muscleGain: 'Muscle Gain', maintenance: 'Maintenance', weightLoss: 'Weight Loss' };
       const t = p.targets; const tv = (v, u) => (v ? `${v.toLocaleString('en-US')} ${u}` : 'Not set');
-      html += section(`Goals ${propTag(5)}`, row(labeledInner('Goal', goalNames[p.goal]), 'openGoals', {}, true) + labeled('Calories', tv(t.kcal, 'kcal')) + labeled('Protein', tv(t.p, 'g')) + labeled('Carbohydrates', tv(t.c, 'g')) + labeled('Fat', tv(t.f, 'g')),
-        'Personal reference values that you enter. NutriFit does not calculate or recommend targets.');
-      html += section(`Food Preferences ${propTag(5)}`, row(labeledInner('Preferences', esc(p.prefs || 'None')), 'openGoals', {}, true) + row(labeledInner("Foods I Don't Like", esc(p.dislikes || 'None')), 'openGoals', {}, true),
-        "Recipes with foods you don't like are marked in the library.");
+      const dis = NF.prefItems(p.dislikes);
+      html += section('Goals & Preferences', labeled('Goal', goalNames[p.goal]) + labeled('Calories', tv(t.kcal, 'kcal')) + labeled('Protein', tv(t.p, 'g')) + labeled('Carbohydrates', tv(t.c, 'g')) + labeled('Fat', tv(t.f, 'g'))
+        + labeled('Preferences', esc(p.prefs || 'None')) + labeled("Foods I Don't Like", dis.length ? esc(dis.join(' · ')) : 'None') + btn(`${icon('link')} Edit Goals & Preferences`, 'openGoals', {}, 'row accent left'),
+        'Personal reference values that you enter; you can change them at any time.');
     }
     if (P(8)) {
       html += section(`Water ${propTag(8)}`, toggle('Track Water', 'profile.waterOn', p.waterOn) + (p.waterOn ? numRow('Daily Goal', 'ml', 'profile.waterGoal', p.waterGoal) : ''));
@@ -411,6 +437,7 @@
       html += section(`Backup ${propTag(9)}`, labeled('Last Backup', state.backup ? new Date(state.backup).toLocaleString('en-US', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'Never') + btn('Back Up Now', 'backupNow', {}, 'row accent left') + btn('Restore from Backup…', 'restoreBackup', {}, 'row accent left'),
         'A backup file of your private data in a private iCloud Drive folder you choose.');
     }
+    html += section('', btn('Delete Profile', 'deleteMyProfile', {}, 'row red center'));
     return `<div class="screen">${nav({ title: 'Profile' })}<div class="content">${html}</div></div>`;
   }
   const labeledInner = (a, b) => `<span class="two"><span>${a}</span><span class="muted">${b}</span></span>`;
@@ -427,8 +454,7 @@
     <div class="content">
       ${s.imported ? `<p class="banner">Imported — review every field before saving. ${propTag(7)}</p>` : ''}
       ${section('', `<div class="row">${field('title', d.title, 'Title', 'class="tf b"')}</div><div class="row"><textarea class="ta" rows="2" data-b="summary" placeholder="Description">${esc(d.summary)}</textarea></div>`)}
-      ${section('Details', `<label class="row lab"><span>Category</span>${select('category', d.category, NF.CATEGORIES.map((c) => [c.id, c.name]))}</label>
-        <label class="row lab"><span>Meal Type</span>${select('mealType', d.mealType, [['', 'None'], ...NF.MEALS.map((m) => [m.id, m.name])])}</label>
+      ${section('Details', `<div class="row col"><span>Meals</span><div class="chips">${NF.MEALS.map((m) => btn(m.name, 'toggleTag', { v: m.id }, `chip ${d.meals.includes(m.id) ? 'on' : ''}`)).join('')}</div></div>
         <label class="row lab"><span>Method</span>${select('prepMethod', d.prepMethod, [['', 'None'], ...NF.METHODS.map((m) => [m.id, m.name])])}</label>
         <div class="row lab"><span>Servings: ${d.servings}</span><span class="stepper">${btn('−', 'servings', { n: -1 })}${btn('+', 'servings', { n: 1 })}</span></div>
         ${numRow('Preparation Time', 'min', 'prep', d.prep)}`)}
@@ -452,7 +478,7 @@
   function filtersSheet(s) {
     const d = s.d;
     return `${sheetNav('Filters', btn('Cancel', 'closeSheet', {}, 'link'), btn('Apply', 'applyFilters', {}, 'link b'))}<div class="content">
-      ${section('', `<label class="row lab"><span>Meal Type</span>${select('mealType', d.mealType, [['', 'Any'], ...NF.MEALS.map((m) => [m.id, m.name])])}</label><label class="row lab"><span>Method</span>${select('prepMethod', d.prepMethod, [['', 'Any'], ...NF.METHODS.map((m) => [m.id, m.name])])}</label>${numRow('Max Preparation Time', 'min', 'maxPrep', d.maxPrep)}`)}
+      ${section('', `<label class="row lab"><span>Method</span>${select('prepMethod', d.prepMethod, [['', 'Any'], ...NF.METHODS.map((m) => [m.id, m.name])])}</label>${numRow('Max Preparation Time', 'min', 'maxPrep', d.maxPrep)}`)}
       ${section('Per Serving', numRow('Max Calories', 'kcal', 'maxKcal', d.maxKcal) + numRow('Min Protein', 'g', 'minProtein', d.minProtein) + numRow('Max Carbohydrates', 'g', 'maxCarbs', d.maxCarbs) + numRow('Max Fat', 'g', 'maxFat', d.maxFat),
         'Recipes without nutrition data or preparation time are hidden while a filter on that value is set.')}
       ${section('', btn('Clear All Filters', 'clearFilterFields', {}, 'row red center'))}</div>`;
@@ -460,7 +486,7 @@
   function duplicateSheet(s) {
     const rows = (r) => {
       const n = NF.recipeNutrition(r);
-      return `<div class="row"><span class="t b">${esc(r.title)}</span></div>${labeled('Category', catName(r.category))}${labeled('Servings', r.servings)}${labeled('Calories per Serving', n ? NF.kcal(n.perServing.kcal) : '–')}${r.ingredients.length ? `<div class="row col"><span class="muted">Ingredients</span><span>${esc(r.ingredients.map((i) => i.name).join(', '))}</span></div>` : ''}`;
+      return `<div class="row"><span class="t b">${esc(r.title)}</span></div>${labeled('Meals', r.meals && r.meals.length ? NF.mealTagText(r.meals) : '–')}${labeled('Servings', r.servings)}${labeled('Calories per Serving', n ? NF.kcal(n.perServing.kcal) : '–')}${r.ingredients.length ? `<div class="row col"><span class="muted">Ingredients</span><span>${esc(r.ingredients.map((i) => i.name).join(', '))}</span></div>` : ''}`;
     };
     return `${sheetNav('Possible Duplicate', btn('Keep Editing', 'closeSheet', {}, 'link'), btn('Save Anyway', 'saveAnyway', {}, 'link b'))}<div class="content">
       ${section('', `<div class="row">This recipe looks similar to ${s.matches.length === 1 ? 'one' : 'some'} already in the library. Compare them and decide whether to save yours anyway.</div>`)}
@@ -563,18 +589,19 @@
     return `${sheetNav('Goals & Preferences', btn('Cancel', 'closeSheet', {}, 'link'), btn('Save', 'saveGoals', {}, 'link b'))}<div class="content">
       ${section('Goal', `<div class="row">${seg('goal', d.goal, [['muscleGain', 'Muscle Gain'], ['maintenance', 'Maintenance'], ['weightLoss', 'Weight Loss']])}</div>`)}
       ${section('Daily Targets', numRow('Calories', 'kcal', 'kcal', d.kcal) + numRow('Protein', 'g', 'p', d.p) + numRow('Carbohydrates', 'g', 'c', d.c) + numRow('Fat', 'g', 'f', d.f), 'Enter your own reference values. NutriFit does not estimate needs from body data and does not recommend restrictive targets.')}
-      ${section('Preferences', `<div class="row">${field('prefs', d.prefs, 'For example: vegetarian, high protein')}</div>`)}
-      ${section("Foods I Don't Like", `<div class="row">${field('dislikes', d.dislikes, 'Comma-separated, for example: mushrooms, olives')}</div>`)}</div>`;
+      ${section("Foods I Don't Like", d.list.map((x, i) => `<div class="row"><span class="grow">${esc(x)}</span>${btn('Remove', 'removeDisliked', { i }, 'link red')}</div>`).join('')
+        + `<div class="row">${field('newDisliked', d.newDisliked, 'Add a food, for example lentejas')}${btn('Add', 'addDisliked', {}, 'link b')}</div>`,
+        'One food per row. Recipes that contain any of them are hidden in the library (you can show them) and never suggested.')}
+      ${section('Food Preferences', `<div class="row">${field('prefs', d.prefs, 'For example: vegetarian, high protein')}</div>`, 'A note for yourself. It does not filter recipes.')}</div>`;
   }
   function importSheet(s) {
     if (s.step === 'creators') return creatorsView(s);
     const d = s.d;
     return `${sheetNav('Import Recipe', btn('Cancel', 'closeSheet', {}, 'link'), '')}<div class="content">
-      <p class="banner">Proposal for Phase 7 — not built yet. Pasted text is parsed here as the app would.</p>
+      <p class="banner">Proposal for Phase 7 — first mechanism: pasted text.</p>
       ${section('Paste Recipe Text', `<div class="row"><textarea class="ta" rows="7" data-b="text" placeholder="Title&#10;4 servings · 30 min&#10;200 g chickpeas&#10;1 onion&#10;Cook everything…">${esc(d.text)}</textarea></div>${btn('Review Recipe', 'parseImport', {}, 'row accent center')}`, 'Works for any source: copy the caption of an Instagram or TikTok post, a YouTube description or a Cookidoo recipe.')}
-      ${section('From a Link', `<div class="row">${field('url', d.url, 'https://…')}</div>${btn('Read Link', 'readLink', {}, 'row accent left')}${d.linkMsg ? `<div class="row small muted">${esc(d.linkMsg)}</div>` : ''}`, 'Recipe websites usually include structured recipe data that the app can read. Social networks often block access: then paste the text.')}
-      ${section('From a File', `<label class="row accent left filebtn">Choose TXT File<input type="file" accept=".txt,text/plain" data-file="importText" hidden></label>`, 'TXT, PDF and DOCX in the app. If a document has several recipes, you choose one.')}
-      ${section('', row(`Saved Creators <span class="muted">(${state.creators.length})</span>`, 'creators', {}, true))}</div>`;
+      ${section('Coming Later', '<div class="row muted small">Recipe websites, files (TXT, PDF, DOCX) and saved creators will be added one by one after pasted text works well.</div>')}
+</div>`;
   }
   function creatorsView(s) {
     const d = s.d;
@@ -603,7 +630,7 @@
   }
   function formFromRecipe(r) {
     const d = {
-      title: r ? r.title : '', summary: r ? r.summary : '', category: r ? r.category : 'meals', mealType: r && r.mealType ? r.mealType : '', prepMethod: r && r.prepMethod ? r.prepMethod : '',
+      title: r ? r.title : '', summary: r ? r.summary : '', meals: r ? [...r.meals] : [], prepMethod: r && r.prepMethod ? r.prepMethod : '',
       servings: r ? r.servings : 1, prep: r && r.prepMinutes != null ? String(r.prepMinutes) : '', ingredients: r ? NF.formatList(r.ingredients) : '',
       instructions: r ? r.instructions : '', basis: r && r.nutrition ? r.nutrition.basis : 'perServing', kcal: '', p: '', c: '', f: '',
       source: r ? r.source : '', notes: r ? r.notes : '', favorite: r ? r.favorite : false, image: r ? r.image : null, orig: null,
@@ -622,7 +649,7 @@
     const prep = NF.integer(d.prep, 'Preparation time');
     if (prep !== null && prep > 1440) throw new Error('Preparation time: Use a number of minutes from 0 to 1440.');
     return {
-      title, summary: d.summary.trim(), category: d.category, mealType: d.mealType || null, prepMethod: d.prepMethod || null, servings: d.servings, prepMinutes: prep,
+      title, summary: d.summary.trim(), meals: [...d.meals], prepMethod: d.prepMethod || null, servings: d.servings, prepMinutes: prep,
       ingredients: NF.parseList(d.ingredients), instructions: d.instructions.trim(), nutrition: formNutrition(d),
       source: d.source.trim(), notes: d.notes.trim(), favorite: d.favorite, image: d.image,
     };
@@ -734,14 +761,14 @@
     scope: (ds) => { ui.root.recipes.scope = ds.v; },
     openFilters: () => {
       const f = ui.root.recipes.filters;
-      ui.sheets.push({ type: 'filters', d: { mealType: f.mealType || '', prepMethod: f.prepMethod || '', maxPrep: NF.numberText(f.maxPrep), maxKcal: NF.numberText(f.maxKcal), minProtein: NF.numberText(f.minProtein), maxCarbs: NF.numberText(f.maxCarbs), maxFat: NF.numberText(f.maxFat) } });
+      ui.sheets.push({ type: 'filters', d: { prepMethod: f.prepMethod || '', maxPrep: NF.numberText(f.maxPrep), maxKcal: NF.numberText(f.maxKcal), minProtein: NF.numberText(f.minProtein), maxCarbs: NF.numberText(f.maxCarbs), maxFat: NF.numberText(f.maxFat) } });
     },
     clearFilterFields: () => { const d = topSheet().d; Object.keys(d).forEach((k) => { d[k] = ''; }); },
     applyFilters: () => {
       const d = topSheet().d;
       try {
         const f = {
-          mealType: d.mealType || null, prepMethod: d.prepMethod || null, maxPrep: NF.integer(d.maxPrep, 'Max preparation time'), maxKcal: NF.decimal(d.maxKcal, 'Max calories'),
+          prepMethod: d.prepMethod || null, maxPrep: NF.integer(d.maxPrep, 'Max preparation time'), maxKcal: NF.decimal(d.maxKcal, 'Max calories'),
           minProtein: NF.decimal(d.minProtein, 'Min protein'), maxCarbs: NF.decimal(d.maxCarbs, 'Max carbohydrates'), maxFat: NF.decimal(d.maxFat, 'Max fat'),
         };
         Object.keys(f).forEach((k) => { if (f[k] === null) delete f[k]; });
@@ -810,13 +837,22 @@
     openAdd: (ds) => { ui.sheets.push({ type: 'add', meal: ds.meal, day: ds.day ? Number(ds.day) : (ui.tab === 'diary' ? ui.root.diary.day : today()), d: { kind: 'recipes', query: '', offMsg: '', cname: '', ckcal: '', cp: '', cc: '', cf: '' }, stack: [], manual: null }); },
     pickFood: (ds) => { const f = food(ds.id); pushAmount(topSheet(), { name: f.name, source: { type: 'food', food: f } }); },
     pickRecipe: (ds) => { const r = recipe(ds.id); pushAmount(topSheet(), { name: r.title, source: recipeSource(r) }); },
+    toggleTag: (ds) => { const d = topSheet().d; d.meals = d.meals.includes(ds.v) ? d.meals.filter((m) => m !== ds.v) : [...d.meals, ds.v]; },
+    toggleDisliked: () => { ui.root.recipes.showDisliked = !ui.root.recipes.showDisliked; },
+    selectBar: (ds) => { const d = ui.root.diary; d.selected = d.selected === Number(ds.day) ? null : Number(ds.day); },
+    clearBar: () => { ui.root.diary.selected = null; },
+    openDay: (ds) => { ui.root.diary.day = Number(ds.day); ui.root.diary.view = 'day'; ui.root.diary.selected = null; },
+    addDisliked: () => { const d = topSheet().d; NF.prefItems(d.newDisliked).forEach((x) => { if (!d.list.some((y) => NF.key(y) === NF.key(x))) d.list.push(x); }); d.newDisliked = ''; },
+    removeDisliked: (ds) => { topSheet().d.list.splice(Number(ds.i), 1); },
+    removeWater: (ds) => { state.water = state.water.filter((w) => w.id !== ds.id); },
+    deleteMyProfile: () => { const p = profile(); ui.dialog = { title: 'Delete Profile?', message: `This permanently deletes ${p.name}'s diary and water records on this iPhone. Shared recipes are not affected.`, actions: [{ label: `Delete ${p.name}`, role: 'destructive', act: () => deleteProfile(p.id) }] }; },
     logSuggestion: (ds) => {
       const r = recipe(ds.id);
       const sh = { type: 'add', meal: ds.meal, day: today(), d: { kind: 'recipes', query: '' }, stack: [], manual: null, direct: true };
       ui.sheets.push(sh); pushAmount(sh, { name: r.title, source: recipeSource(r) });
       sh.stack[0].d.qty = NF.numberText(Number(ds.servings));
     },
-    addRecipeToDiary: (ds) => { const r = recipe(ds.id); const s = { type: 'add', meal: r.mealType || NF.suggestedMeal(), day: today(), d: { kind: 'recipes', query: '' }, stack: [], manual: null, direct: true }; ui.sheets.push(s); pushAmount(s, { name: r.title, source: recipeSource(r) }); },
+    addRecipeToDiary: (ds) => { const r = recipe(ds.id); const now = NF.suggestedMeal(); const s = { type: 'add', meal: !r.meals.length || r.meals.includes(now) ? now : NF.MEALS.map((m) => m.id).find((m) => r.meals.includes(m)), day: today(), d: { kind: 'recipes', query: '' }, stack: [], manual: null, direct: true }; ui.sheets.push(s); pushAmount(s, { name: r.title, source: recipeSource(r) }); },
     quick: (ds) => { currentAmount().d.qty = NF.numberText(Number(ds.v)); },
     saveEntry: () => {
       const s = topSheet(); const a = currentAmount();
@@ -855,12 +891,12 @@
     day: (ds) => { ui.root.diary.day = NF.addDays(ui.root.diary.day, Number(ds.n)); },
     today: () => { ui.root.diary.day = today(); },
 
-    openGoals: () => { const p = profile(); const t = p.targets; ui.sheets.push({ type: 'goals', d: { goal: p.goal, kcal: NF.numberText(t.kcal), p: NF.numberText(t.p), c: NF.numberText(t.c), f: NF.numberText(t.f), prefs: p.prefs, dislikes: p.dislikes } }); },
+    openGoals: () => { const p = profile(); const t = p.targets; ui.sheets.push({ type: 'goals', d: { goal: p.goal, kcal: NF.numberText(t.kcal), p: NF.numberText(t.p), c: NF.numberText(t.c), f: NF.numberText(t.f), prefs: p.prefs, list: NF.prefItems(p.dislikes), newDisliked: '' } }); },
     saveGoals: () => {
       const d = topSheet().d; const p = profile();
       try {
         p.targets = { kcal: NF.decimal(d.kcal, 'Calories'), p: NF.decimal(d.p, 'Protein'), c: NF.decimal(d.c, 'Carbohydrates'), f: NF.decimal(d.f, 'Fat') };
-        p.goal = d.goal; p.prefs = d.prefs.trim(); p.dislikes = d.dislikes.trim(); ui.sheets.pop();
+        p.goal = d.goal; p.prefs = d.prefs.trim(); p.dislikes = [...d.list, ...NF.prefItems(d.newDisliked)].join(', '); ui.sheets.pop();
       } catch (e) { fail(e); }
     },
     addWater: (ds) => { state.water.push({ id: uid(), profileId: state.activeId, day: today(), ml: Number(ds.ml), at: Date.now() }); },
@@ -948,14 +984,14 @@
 
   // ---------- Side panel ----------
   const PHASES = [
-    { n: 1, name: 'Fundamentos', built: true, items: ['Primera vez: crear perfil.', 'Cuatro pestañas; Home, Recipes y Diary muestran «pendiente».', 'Profile: añadir segundo perfil, cambiar, renombrar y borrar (con confirmación). Máximo 2.'], try: 'Ve a Profile, usa «⋯» de un perfil y prueba Rename y Delete.' },
-    { n: 2, name: 'Biblioteca de recetas', built: true, items: ['Lista con categorías (Breakfasts, Meals, Dinners), Favoritos, búsqueda y filtros por ración y por método (Thermomix, Air Fryer, Oven…).', 'Crear/editar con todos los campos, ingredientes uno por línea, foto.', 'Nutrición manual por ración o receta entera.', 'Aviso de duplicados con comparación.'], try: 'Crea una receta llamada «lentejas con chorizo» para ver el aviso de duplicado.' },
+    { n: 1, name: 'Fundamentos', built: true, items: ['Primera vez: crear tu perfil (uno por iPhone).', 'Cuatro pestañas; Home, Recipes y Diary muestran «pendiente».', 'Profile: renombrar y borrar (con confirmación).'], try: 'Botón «Ver primera vez» y crea tu perfil.' },
+    { n: 2, name: 'Biblioteca de recetas', built: true, items: ['Lista con etiquetas de comida (una receta puede servir para varias: Breakfast, Lunch, Snack, Dinner), Favoritos, búsqueda y filtros por ración y por método (Thermomix, Air Fryer, Oven…).', 'Crear/editar con todos los campos, ingredientes uno por línea, foto.', 'Nutrición manual por ración o receta entera.', 'Aviso de duplicados con comparación.'], try: 'Crea una receta llamada «lentejas con chorizo» para ver el aviso de duplicado.' },
     { n: 3, name: 'Motor nutricional', built: true, items: ['Tocar un ingrediente para vincularlo a un alimento del catálogo USDA (145).', 'Cálculo Complete / Estimated / Partial.', '«Use Calculated Values» sin pisar valores manuales sin preguntar.', 'Valores manuales de etiqueta y peso de una unidad.'], try: 'Abre «Pollo con arroz» y pulsa «Use Calculated Values»; en «Lentejas» mira por qué es Partial (la sal).' },
     { n: 4, name: 'Diario', built: true, items: ['Diary: un día cada vez, 4 comidas, totales y resumen.', 'Añadir recetas en raciones (por defecto) o comidas personalizadas.', 'Editar cantidad recalcula; borrar con confirmación.', 'Home con el día de hoy; «Add to Diary» en recetas.'], try: 'En Diary, «Add to Dinner» → elige una receta → 1,5 raciones.' },
-    { n: 5, name: 'Perfiles y objetivos', built: true, items: ['Objetivo (Muscle Gain / Maintenance / Weight Loss) y macros objetivo introducidos a mano.', 'Anillo y barras de progreso en Home y Diary.', 'Ideas de recetas para las comidas que faltan, según lo que queda de tus objetivos.', 'Preferencias y alimentos que no gustan: se marcan en la biblioteca y nunca se sugieren.'], try: 'Home → «Ideas for Dinner». Juan no quiere champiñones: el risotto aparece marcado y no se sugiere.' },
-    { n: 6, name: 'Historial y gráficos', built: false, items: ['Diary con Day / Week / Month.', 'Barras de calorías con línea de objetivo; días sin datos como huecos, no como 0.', 'Medias solo de días registrados y días dentro del objetivo.'], try: 'Diary → Week y Month (hay 2 semanas de ejemplo de Juan).' },
-    { n: 7, name: 'Importar recetas', built: false, items: ['Botón de importar en Recipes.', 'Pegar texto → revisión en el editor antes de guardar.', 'Enlaces: webs de recetas automáticas; redes sociales normalmente piden pegar el texto.', 'TXT/PDF/DOCX y creadores guardados.'], try: 'Recipes → icono de importar → pega una receta copiada de cualquier web.' },
-    { n: 8, name: 'Agua y notificaciones', built: false, items: ['Tarjeta de agua en Home con botones rápidos.', 'Objetivo de agua por perfil.', 'Recordatorios de comidas, agua y resumen diario por perfil.'], try: 'Home → +250 ml; Profile → Notifications.' },
+    { n: 5, name: 'Perfiles y objetivos', built: true, items: ['Objetivo (Muscle Gain / Maintenance / Weight Loss) y macros objetivo introducidos a mano.', 'Anillo y barras de progreso en Home y Diary.', 'Home propone la próxima comida según la hora, con botón rápido y recetas que encajan con lo que queda de tus objetivos.', 'Alimentos que no te gustan (lista, uno por fila): esas recetas se ocultan en la biblioteca (se pueden mostrar) y nunca se sugieren.'], try: 'Home → «Next: …». Juan no quiere champiñones: en Recipes el risotto está oculto (botón al final para mostrarlo).' },
+    { n: 6, name: 'Historial y gráficos', built: true, items: ['Diary con Day / Week / Month.', 'Barras por día de calorías, proteína, carbohidratos o grasa, con la línea de tu objetivo; días sin datos como huecos, no como 0.', 'Tocar una barra muestra ese día; si no, medias solo de días registrados.', 'Lista de días: abrir cualquiera para verlo o editarlo.'], try: 'Diary → Week → toca una barra.' },
+    { n: 7, name: 'Importar recetas', built: false, items: ['Primer mecanismo: pegar el texto de una receta → revisión en el editor antes de guardar.', 'Después, uno a uno: webs de recetas, archivos (TXT, PDF, DOCX) y creadores guardados.'], try: 'Recipes → icono de importar → pega una receta copiada de cualquier web.' },
+    { n: 8, name: 'Agua y notificaciones', built: false, items: ['Tarjeta de agua en Home con botones rápidos; cada registro se puede quitar si te equivocas.', 'Objetivo de agua.', 'Recordatorios de comidas (sus horas también deciden la «próxima comida» de Home), de agua y resumen diario.'], try: 'Home → +500 ml → Remove.' },
     { n: 9, name: 'Biblioteca compartida', built: false, items: ['Elegir la carpeta compartida de iCloud Drive.', 'Estado de sincronización y conflictos (ejemplo).', 'Copia de seguridad y restauración de datos privados.'], try: 'Profile → Choose Shared Folder → Show Example Conflict.' },
   ];
   function panelHTML() {
@@ -975,7 +1011,7 @@
     </div>
     <div class="pcard">
       <h2>Datos de prueba</h2>
-      <p class="lead">Viene con dos perfiles (Juan y Dad), cinco recetas y dos semanas de diario de ejemplo.</p>
+      <p class="lead">Viene con un perfil (Juan), nueve recetas y dos semanas de diario de ejemplo.</p>
       <div class="pbtns"><button data-p="reset">Restablecer ejemplo</button><button data-p="firstRun">Ver primera vez</button></div>
     </div>`;
   }

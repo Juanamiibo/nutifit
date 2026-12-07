@@ -56,6 +56,30 @@ struct ProfileView: View {
 
                 goalsSection
 
+                Section {
+                    Toggle("Track Water", isOn: waterEnabled)
+                        .accessibilityIdentifier("trackWaterToggle")
+                    if activeProfile.waterTrackingEnabled {
+                        Stepper("Daily Goal: \(Int(activeProfile.waterGoalMl).formatted()) ml", value: waterGoal, in: 250...6000, step: 250)
+                    }
+                } header: {
+                    Text("Water")
+                } footer: {
+                    Text("Optional. Shown on Home and in the diary; never counted as calories.")
+                }
+
+                Section {
+                    NavigationLink {
+                        RemindersView(profile: activeProfile)
+                    } label: {
+                        Label("Reminders & Meal Times", systemImage: "bell")
+                    }
+                    .accessibilityIdentifier("remindersLink")
+                }
+
+                SharedLibrarySection()
+                BackupSection(profile: activeProfile)
+
                 // Only for iPhones that kept two profiles from an earlier version.
                 if profiles.count > 1 {
                     Section {
@@ -154,6 +178,28 @@ struct ProfileView: View {
             Button("Delete", systemImage: "trash", role: .destructive) {
                 profilePendingDeletion = profile
             }
+        }
+    }
+
+    private var waterEnabled: Binding<Bool> {
+        Binding(
+            get: { activeProfile.waterTrackingEnabled },
+            set: { saveWater(enabled: $0, goal: activeProfile.waterGoalMl) }
+        )
+    }
+
+    private var waterGoal: Binding<Double> {
+        Binding(
+            get: { activeProfile.waterGoalMl },
+            set: { saveWater(enabled: activeProfile.waterTrackingEnabled, goal: $0) }
+        )
+    }
+
+    private func saveWater(enabled: Bool, goal: Double) {
+        do {
+            try ProfileStore(context: context).updateWater(activeProfile, enabled: enabled, goalMl: goal)
+        } catch {
+            self.error = NutriFitError(error, operation: "save the water settings")
         }
     }
 

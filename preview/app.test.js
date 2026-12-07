@@ -79,13 +79,25 @@ step('method filter', () => {
 });
 step('suggestions on home', () => {
   A.tab({ v: 'home' }); const h = phoneHTML();
-  expect('ideas shown', h.includes('Ideas for'));
-  expect('disliked not suggested', !/Ideas for[\s\S]*Risotto de champiñones/.test(h.split('Meals')[1] || ''));
+  expect('next meal shown', h.includes('Next: '));
+  expect('disliked not suggested', !/Next: [\s\S]*Risotto de champiñones[\s\S]*Today's Meals/.test(h));
   const m = h.match(/data-a="logSuggestion" data-id="([^"]+)" data-meal="([^"]+)" data-servings="([^"]+)"/);
   expect('suggestion button', !!m);
   if (m) { const before = S().diary.length; A.logSuggestion({ id: m[1], meal: m[2], servings: m[3] }); html(); A.saveEntry(); expect('suggestion logged', S().diary.length === before + 1); }
 });
-step('disliked marker in library', () => { A.tab({ v: 'recipes' }); expect('contains mushrooms', LIVE.recipeList().includes('Contains: mushrooms')); A.tab({ v: 'diary' }); });
+step('disliked recipes hidden in library', () => {
+  A.tab({ v: 'recipes' });
+  expect('risotto hidden', !LIVE.recipeList().includes('Risotto de champiñones') && LIVE.recipeList().includes('Show 1 hidden recipe'));
+  A.toggleDisliked(); expect('risotto shown with reason', LIVE.recipeList().includes("Contains mushrooms · a food you don't like"));
+  A.toggleDisliked(); A.tab({ v: 'diary' });
+});
+step('meal tags', () => {
+  A.tab({ v: 'recipes' }); A.scope({ v: 'snack' }); expect('snack scope', LIVE.recipeList().includes('Overnight oats') && !LIVE.recipeList().includes('Tortilla'));
+  A.scope({ v: 'all' });
+  A.openEditor({}); A.toggleTag({ v: 'lunch' }); A.toggleTag({ v: 'dinner' }); A.toggleTag({ v: 'lunch' }); bind('title', 'Tag test'); A.saveRecipe();
+  const t = S().recipes.find((r) => r.title === 'Tag test'); expect('tags saved', t && JSON.stringify(t.meals) === '["dinner"]');
+  A.tab({ v: 'diary' });
+});
 step('diary edit + delete', () => {
   const e = S().diary[S().diary.length - 1];
   A.editEntry({ id: e.id }); html(); A.quick({ v: 2 }); A.saveEntry(); expect('edited', Math.abs(e.n.kcal - 2 * e.source.perServing.kcal) < 1e-9);
@@ -97,15 +109,25 @@ step('diary custom + recipes + manual', () => {
   A.openAdd({ meal: 'snack' }); A.segment({ b: 'kind', v: 'recipes' }); html(); A.pickRecipe({ id: lentils.id }); html(); A.saveEntry();
   expect('custom + recipe logged', S().diary.some((e) => e.name === 'Restaurant'));
 });
-step('history views', () => { A.segment({ b: 'diary.view', v: 'week' }); expect('week chart', phoneHTML().includes('chart')); A.segment({ b: 'diary.view', v: 'month' }); html(); A.segment({ b: 'diary.view', v: 'day' }); A.day({ n: -1 }); html(); });
+step('history views', () => {
+  A.segment({ b: 'diary.view', v: 'week' }); expect('week chart', phoneHTML().includes('chart'));
+  const m = phoneHTML().match(/data-a="selectBar" data-day="(\d+)"/); expect('bars clickable', !!m);
+  if (m) { A.selectBar({ day: m[1] }); expect('selected day shown', phoneHTML().includes('Open This Day') && !phoneHTML().includes('Daily Average')); A.clearBar(); expect('averages back', phoneHTML().includes('Daily Average')); }
+  A.segment({ b: 'diary.metric', v: 'p' }); expect('protein metric', phoneHTML().includes('Protein · last 7 days'));
+  A.segment({ b: 'diary.view', v: 'month' }); html();
+  if (m) { A.openDay({ day: m[1] }); expect('day opened', ui.root.diary.view === 'day' && ui.root.diary.day === Number(m[1])); }
+  A.today(); A.day({ n: -1 }); html(); A.today();
+});
 step('add recipe to diary from detail', () => { A.tab({ v: 'recipes' }); A.openRecipe({ id: lentils.id }); A.addRecipeToDiary({ id: lentils.id }); expect('cancel shown', phoneHTML().includes('Cancel')); A.saveEntry(); A.back(); });
 step('profiles', () => {
   A.tab({ v: 'profile' }); html(); A.openGoals(); bind('kcal', '2400'); A.saveGoals(); html();
   A.addWater({ ml: 250 }); A.chooseFolder(); A.syncNow(); A.showConflict(); html(); A.resolveConflict(); A.backupNow(); A.restoreBackup(); A.closeDialog();
-  const dad = S().profiles[1]; A.switchProfile({ id: dad.id }); A.tab({ v: 'diary' }); html();
-  expect('dad diary separate', !phoneHTML().includes('Overnight oats'));
-  A.profileMenu({ id: dad.id }); A.dialogAction({ i: 1 }); A.dialogAction({ i: 0 }); expect('dad deleted', S().profiles.length === 1); html();
-  A.addProfile(); bind('name', 'juan'); A.saveProfile(); expect('duplicate name error', ui.error && ui.error.includes('Another profile')); A.closeError(); A.closeSheet();
+  expect('no add profile', !phoneHTML().includes('Add Profile'));
+  A.openGoals(); bind('newDisliked', 'lentejas, olives'); A.addDisliked(); A.removeDisliked({ i: 0 }); A.saveGoals();
+  expect('disliked list edited', S().profiles[0].dislikes === 'lentejas, olives');
+  const w = S().water[S().water.length - 1]; A.removeWater({ id: w.id }); expect('water removed', !S().water.includes(w));
+  A.deleteMyProfile(); html(); A.dialogAction({ i: 0 }); expect('profile deleted', S().profiles.length === 0); html();
+  bind('setup.name', 'Juan'); A.createFirstProfile();
 });
 step('import', () => {
   A.tab({ v: 'recipes' }); A.openImport(); html();

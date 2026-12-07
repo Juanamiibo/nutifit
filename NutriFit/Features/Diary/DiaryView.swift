@@ -51,7 +51,7 @@ struct DiaryView: View {
     private var content: some View {
         switch mode {
         case .day:
-            DayEntriesList(profileID: profile.id, day: day, targets: profile.targets) { meal in
+            DayEntriesList(profileID: profile.id, day: day, targets: profile.targets, waterGoalMl: profile.waterTrackingEnabled ? profile.waterGoalMl : nil) { meal in
                 addingTo = meal
             }
         case .week, .month:
@@ -120,6 +120,8 @@ struct DayEntriesList: View {
     let profileID: UUID
     let day: DayKey
     let targets: NutritionTargets
+    /// Nil when water tracking is off.
+    let waterGoalMl: Double?
     let onAdd: (MealType) -> Void
 
     @Environment(\.modelContext) private var context
@@ -128,8 +130,9 @@ struct DayEntriesList: View {
     @State private var pendingDeletion: DiaryEntry?
     @State private var error: NutriFitError?
 
-    init(profileID: UUID, day: DayKey, targets: NutritionTargets, onAdd: @escaping (MealType) -> Void) {
+    init(profileID: UUID, day: DayKey, targets: NutritionTargets, waterGoalMl: Double? = nil, onAdd: @escaping (MealType) -> Void) {
         self.targets = targets
+        self.waterGoalMl = waterGoalMl
         self.profileID = profileID
         self.day = day
         self.onAdd = onAdd
@@ -176,6 +179,9 @@ struct DayEntriesList: View {
                             .monospacedDigit()
                     }
                 }
+            }
+            if let waterGoalMl {
+                WaterSection(profileID: profileID, day: day, goalMl: waterGoalMl)
             }
         }
         .sheet(item: $editing) { entry in

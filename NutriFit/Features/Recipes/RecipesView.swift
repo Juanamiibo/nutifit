@@ -10,6 +10,7 @@ struct RecipesView: View {
     @Query private var recipes: [Recipe]
     @State private var filter = RecipeFilter()
     @State private var isCreating = false
+    @State private var isImporting = false
     @State private var isFiltering = false
     @State private var showDisliked = false
     @State private var pendingDeletion: Recipe?
@@ -37,7 +38,13 @@ struct RecipesView: View {
                         }
                         .accessibilityIdentifier("filtersButton")
                     }
-                    ToolbarItem(placement: .primaryAction) {
+                    ToolbarItemGroup(placement: .primaryAction) {
+                        Button {
+                            isImporting = true
+                        } label: {
+                            Label("Import Recipe", systemImage: "square.and.arrow.down")
+                        }
+                        .accessibilityIdentifier("importRecipeButton")
                         Button {
                             isCreating = true
                         } label: {
@@ -51,6 +58,9 @@ struct RecipesView: View {
                 }
                 .sheet(isPresented: $isCreating) {
                     RecipeEditorView(mode: .create)
+                }
+                .sheet(isPresented: $isImporting) {
+                    ImportRecipeView()
                 }
                 .sheet(isPresented: $isFiltering) {
                     RecipeFilterView(filter: $filter)
@@ -215,6 +225,11 @@ struct RecipeRow: View {
                 }
             }
             Spacer()
+            if recipe.syncConflictJSON != nil {
+                Image(systemName: "exclamationmark.arrow.triangle.2.circlepath")
+                    .foregroundStyle(.orange)
+                    .accessibilityLabel("Changed on both iPhones")
+            }
             if recipe.isFavorite {
                 Image(systemName: "star.fill")
                     .foregroundStyle(.yellow)

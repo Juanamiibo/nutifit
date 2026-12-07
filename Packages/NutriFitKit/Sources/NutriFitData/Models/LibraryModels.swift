@@ -56,6 +56,14 @@ public final class Recipe {
     public var ingredients: [RecipeIngredient]? = []
     public var createdAt: Date = Date()
     public var updatedAt: Date = Date()
+    /// Shared library sync: version last written to or read from the shared folder
+    /// (JSON of `VersionVector`; nil = never shared).
+    public var syncBaseJSON: Data?
+    /// Changed on this iPhone since the last sync (new recipes start changed).
+    public var syncChanged: Bool = true
+    /// The other iPhone's version when both changed this recipe (JSON of
+    /// `SharedRecipe`); the user chooses which one to keep.
+    public var syncConflictJSON: Data?
 
     /// Current version of the recipe fields.
     public static let currentFieldsVersion = 2
@@ -66,6 +74,21 @@ public final class Recipe {
         self.createdAt = createdAt
         self.updatedAt = createdAt
         self.fieldsVersion = Recipe.currentFieldsVersion
+    }
+
+    /// Records a change made on this iPhone (to be shared at the next sync).
+    func markChanged() {
+        updatedAt = Date()
+        syncChanged = true
+    }
+
+    public var syncBase: VersionVector? {
+        syncBaseJSON.flatMap { try? JSONDecoder().decode(VersionVector.self, from: $0) }
+    }
+
+    /// The other iPhone's version, when this recipe is in conflict.
+    public var syncConflict: SharedRecipe? {
+        syncConflictJSON.flatMap { try? SharedRecipe.decoded(from: $0) }
     }
 
     /// Meals this recipe is eaten at.
@@ -222,6 +245,28 @@ public final class RecipeIngredient {
     /// Nutrition of this ingredient with its matched food (or why it is pending).
     public var nutrition: IngredientNutrition {
         NutritionEngine.nutrition(of: line, food: food)
+    }
+}
+#endif
+
+#if canImport(SwiftData)
+/// A recipe deleted on this iPhone after it was shared: the deletion is written
+/// to the shared folder at the next sync, so the other iPhone deletes it too.
+@Model
+public final class DeletedRecipe {
+    public var id: UUID = UUID()
+    /// JSON of the `VersionVector` the recipe had when it was deleted.
+    public var syncBaseJSON: Data?
+    public var deletedAt: Date = Date()
+
+    public init(id: UUID, syncBaseJSON: Data?, deletedAt: Date = Date()) {
+        self.id = id
+        self.syncBaseJSON = syncBaseJSON
+        self.deletedAt = deletedAt
+    }
+
+    public var syncBase: VersionVector? {
+        syncBaseJSON.flatMap { try? JSONDecoder().decode(VersionVector.self, from: $0) }
     }
 }
 #endif

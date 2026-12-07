@@ -67,7 +67,7 @@ public struct RecipeStore {
             recipe.calculationStatusRaw = nil
         }
         replaceIngredients(of: recipe, with: valid.ingredients)
-        recipe.updatedAt = Date()
+        recipe.markChanged()
         try context.saveOrRollback("save the recipe")
     }
 
@@ -84,7 +84,7 @@ public struct RecipeStore {
         } catch {
             throw NutriFitError(error, operation: "save the food match")
         }
-        recipe.updatedAt = Date()
+        recipe.markChanged()
         try context.saveOrRollback("save the food match")
     }
 
@@ -106,7 +106,7 @@ public struct RecipeStore {
         recipe.nutritionBasisRaw = NutritionBasis.wholeRecipe.rawValue
         recipe.nutritionSourceRaw = RecipeNutritionSource.calculated.rawValue
         recipe.calculationStatusRaw = calculation.status.rawValue
-        recipe.updatedAt = Date()
+        recipe.markChanged()
         try context.saveOrRollback("save the calculated nutrition")
     }
 
@@ -131,6 +131,7 @@ public struct RecipeStore {
                 )
             }
             recipe.fieldsVersion = current
+            recipe.syncChanged = true
         }
         try context.saveOrRollback("update the recipes")
         return recipes.count
@@ -139,7 +140,7 @@ public struct RecipeStore {
     public func setFavorite(_ recipe: Recipe, _ isFavorite: Bool) throws {
         try ensureExists(recipe)
         recipe.isFavorite = isFavorite
-        recipe.updatedAt = Date()
+        recipe.markChanged()
         try context.saveOrRollback("update the favorite")
     }
 
@@ -147,6 +148,10 @@ public struct RecipeStore {
     /// the nutrients, so past days are not affected.
     public func delete(_ recipe: Recipe) throws {
         try ensureExists(recipe)
+        if recipe.syncBaseJSON != nil {
+            // Already shared: leave a tombstone so the deletion reaches the other iPhone.
+            context.insert(DeletedRecipe(id: recipe.id, syncBaseJSON: recipe.syncBaseJSON))
+        }
         context.delete(recipe)
         try context.saveOrRollback("delete the recipe")
     }

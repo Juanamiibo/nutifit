@@ -245,8 +245,7 @@
     const q = key(f.search || '').split(' ').filter(Boolean);
     return recipes.filter((r) => {
       if (f.scope === 'favorites' && !r.favorite) return false;
-      if (f.scope && f.scope !== 'all' && f.scope !== 'favorites' && r.category !== f.scope) return false;
-      if (f.mealType && r.mealType !== f.mealType) return false;
+      if (f.scope && f.scope !== 'all' && f.scope !== 'favorites' && !(r.meals || []).includes(f.scope)) return false;
       if (f.prepMethod && r.prepMethod !== f.prepMethod) return false;
       if (f.maxPrep != null && (r.prepMinutes == null || r.prepMinutes > f.maxPrep)) return false;
       const limits = [f.maxKcal, f.minProtein, f.maxCarbs, f.maxFat];
@@ -356,7 +355,7 @@
     const w = parts.reduce((a, x) => a + x[1], 0);
     return parts.reduce((a, x) => a + x[0] * x[1], 0) / w;
   }
-  const suits = (c, meal) => (c.mealType ? c.mealType === meal : (c.category === 'breakfasts' && meal === 'breakfast') || (c.category === 'meals' && meal === 'lunch') || (c.category === 'dinners' && meal === 'dinner'));
+  const suits = (c, meal) => (c.meals || []).includes(meal);
   function suggest(meal, budget, targets, candidates, limit = 3) {
     if (budget.kcal < 50) return [];
     const best = [];
@@ -374,13 +373,22 @@
     return best.sort((a, b) => (b.fit - a.fit) || a.title.localeCompare(b.title)).slice(0, limit);
   }
 
+  // Next meal to propose (MealSchedule.upcomingMeal).
+  const SCHEDULE = { breakfast: 8 * 60 + 30, lunch: 14 * 60, snack: 17 * 60 + 30, dinner: 21 * 60 };
+  function upcomingMeal(date, logged) {
+    const now = date.getHours() * 60 + date.getMinutes();
+    const remaining = MEALS.map((m) => m.id).filter((m) => !logged.has(m)).sort((a, b) => SCHEDULE[a] - SCHEDULE[b]);
+    return remaining.find((m) => SCHEDULE[m] + 90 >= now) || remaining[remaining.length - 1] || null;
+  }
+  const mealTagText = (meals) => MEALS.filter((m) => (meals || []).includes(m.id)).map((m) => m.name).join(', ');
+
   // Days as yyyymmdd integers, like DayKey.
   const dayKey = (d = new Date()) => d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate();
   const dayDate = (k) => new Date(Math.floor(k / 10000), Math.floor(k / 100) % 100 - 1, k % 100);
   const addDays = (k, n) => { const d = dayDate(k); d.setDate(d.getDate() + n); return dayKey(d); };
 
   const api = {
-    MEALS, CATEGORIES, METHODS, STATES, prefItems, dislikedMatches, mealBudget, suggest, STATUS, key, zero, add, scale, total, valid, kcal, grams, summary, roundAway,
+    MEALS, CATEGORIES, METHODS, STATES, upcomingMeal, mealTagText, prefItems, dislikedMatches, mealBudget, suggest, STATUS, key, zero, add, scale, total, valid, kcal, grams, summary, roundAway,
     decimal, integer, numberText, parseLine, parseList, formatList, lineText, formatQuantity,
     ingredientNutrition, calculate, pendingMessage, searchCatalog, recipeNutrition, filterRecipes, isDuplicate,
     diaryUnits, defaultQuantity, unitName, amountText, logCalc, daySummary, suggestedMeal, dayKey, dayDate, addDays,

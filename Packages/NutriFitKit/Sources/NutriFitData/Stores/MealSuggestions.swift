@@ -18,9 +18,9 @@ public enum MealSuggestionService {
         profile: Profile,
         entries: [DiaryEntry],
         recipes: [Recipe],
-        at date: Date = Date(),
-        schedule: MealSchedule = .standard
+        at date: Date = Date()
     ) -> NextMealProposal? {
+        let schedule = profile.notificationSettings.schedule
         let logged = Set(entries.map(\.mealType))
         guard let meal = schedule.upcomingMeal(at: date, logged: logged) else { return nil }
         let targets = profile.targets
