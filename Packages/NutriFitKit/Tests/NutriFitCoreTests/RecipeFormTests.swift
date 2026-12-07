@@ -24,9 +24,8 @@ struct RecipeFormTests {
     @Test func formBuildsAValidatedDraft() throws {
         var form = RecipeForm()
         form.title = " Lentil stew "
-        form.category = .meals
+        form.meals = [.lunch, .dinner]
         form.prepMethod = .thermomix
-        form.mealType = .lunch
         form.servings = 4
         form.prepMinutes = "45"
         form.ingredients = "300 g lentils\n\n2 carrots"
@@ -40,6 +39,7 @@ struct RecipeFormTests {
         #expect(draft.title == "Lentil stew")
         #expect(draft.prepMinutes == 45)
         #expect(draft.prepMethod == .thermomix)
+        #expect(draft.meals == [.lunch, .dinner])
         #expect(draft.ingredients.map(\.text) == ["300 g lentils", "2 carrots"])
         #expect(draft.nutrition == RecipeNutrition(
             values: Nutrients(energyKcal: 1800, protein: 100, carbohydrates: 240.5, fat: 40),
@@ -64,8 +64,7 @@ struct RecipeFormTests {
         let draft = try RecipeDraft(
             title: "Overnight oats",
             summary: "Quick",
-            category: .breakfasts,
-            mealType: .breakfast,
+            meals: [.breakfast],
             servings: 2,
             prepMinutes: 5,
             ingredients: IngredientLineParser.parseList("80 g oats\n200 ml milk\n1/3 cup yogurt"),

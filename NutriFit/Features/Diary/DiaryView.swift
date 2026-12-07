@@ -3,25 +3,68 @@ import SwiftData
 import NutriFitCore
 import NutriFitData
 
-/// The food diary of the active profile: one day at a time, four meals.
+/// The food diary of the active profile: one day with its four meals, or the
+/// week / month history with charts.
 struct DiaryView: View {
+    enum Mode: String, CaseIterable, Identifiable {
+        case day = "Day"
+        case week = "Week"
+        case month = "Month"
+        var id: String { rawValue }
+    }
+
     let profile: Profile
+    @State private var mode: Mode = .day
     @State private var day = DayKey.today()
+    @State private var historyEnd = DayKey.today()
     @State private var addingTo: MealType?
 
     var body: some View {
         NavigationStack {
+            content
+                .navigationTitle("Diary")
+                .navigationBarTitleDisplayMode(.inline)
+                .safeAreaInset(edge: .top, spacing: 0) {
+                    VStack(spacing: 0) {
+                        Picker("View", selection: $mode) {
+                            ForEach(Mode.allCases) { mode in
+                                Text(mode.rawValue).tag(mode)
+                            }
+                        }
+                        .pickerStyle(.segmented)
+                        .padding(.horizontal)
+                        .padding(.vertical, 6)
+                        .accessibilityIdentifier("diaryMode")
+                        if mode == .day {
+                            DayNavigator(day: $day)
+                        }
+                    }
+                    .background(.bar)
+                }
+                .sheet(item: $addingTo) { meal in
+                    AddEntryView(profileID: profile.id, day: day, mealType: meal)
+                }
+        }
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        switch mode {
+        case .day:
             DayEntriesList(profileID: profile.id, day: day, targets: profile.targets) { meal in
                 addingTo = meal
             }
-            .navigationTitle("Diary")
-            .navigationBarTitleDisplayMode(.inline)
-            .safeAreaInset(edge: .top, spacing: 0) {
-                DayNavigator(day: $day)
+        case .week, .month:
+            HistoryView(
+                profileID: profile.id,
+                period: mode == .week ? .week : .month,
+                targets: profile.targets,
+                endDay: $historyEnd
+            ) { selected in
+                day = selected
+                mode = .day
             }
-            .sheet(item: $addingTo) { meal in
-                AddEntryView(profileID: profile.id, day: day, mealType: meal)
-            }
+            .id("\(mode.rawValue)-\(historyEnd.rawValue)")
         }
     }
 }

@@ -16,7 +16,9 @@ struct GoalsEditorView: View {
     @State private var carbohydrates: String
     @State private var fat: String
     @State private var preferences: String
-    @State private var dislikedFoods: String
+    /// One food per item: "lentejas" and "chorizo" are two items, never one phrase.
+    @State private var disliked: [String]
+    @State private var newDisliked = ""
     @State private var error: NutriFitError?
 
     init(profile: Profile) {
@@ -28,7 +30,7 @@ struct GoalsEditorView: View {
         _carbohydrates = State(initialValue: NumberInput.text(targets.carbohydrates))
         _fat = State(initialValue: NumberInput.text(targets.fat))
         _preferences = State(initialValue: profile.preferences)
-        _dislikedFoods = State(initialValue: profile.dislikedFoods)
+        _disliked = State(initialValue: profile.dislikedList)
     }
 
     var body: some View {
@@ -53,17 +55,30 @@ struct GoalsEditorView: View {
                     Text("Enter your own reference values; leave a field empty to skip it. NutriFit does not estimate needs from body data and does not recommend targets.")
                 }
                 Section {
-                    TextField("For example: vegetarian, high protein", text: $preferences, axis: .vertical)
-                } header: {
-                    Text("Food Preferences")
-                }
-                Section {
-                    TextField("Comma-separated, for example: mushrooms, olives", text: $dislikedFoods, axis: .vertical)
-                        .accessibilityIdentifier("dislikedFoodsField")
+                    ForEach(disliked, id: \.self) { food in
+                        Text(food)
+                    }
+                    .onDelete { disliked.remove(atOffsets: $0) }
+                    HStack {
+                        TextField("Add a food, for example lentejas", text: $newDisliked)
+                            .onSubmit(addDisliked)
+                            .submitLabel(.done)
+                            .accessibilityIdentifier("newDislikedField")
+                        Button("Add", action: addDisliked)
+                            .disabled(newDisliked.trimmingCharacters(in: .whitespaces).isEmpty)
+                            .accessibilityIdentifier("addDislikedButton")
+                    }
                 } header: {
                     Text("Foods I Don't Like")
                 } footer: {
-                    Text("Recipes that contain them are marked in the library and never suggested.")
+                    Text("One food per row; swipe to remove. Recipes that contain any of them are hidden in the library (you can show them) and never suggested.")
+                }
+                Section {
+                    TextField("For example: vegetarian, high protein", text: $preferences, axis: .vertical)
+                } header: {
+                    Text("Food Preferences")
+                } footer: {
+                    Text("A note for yourself. It does not filter recipes.")
                 }
             }
             .navigationTitle("Goals & Preferences")
@@ -81,6 +96,14 @@ struct GoalsEditorView: View {
         }
     }
 
+    /// Adds the typed food (a comma also separates several foods).
+    private func addDisliked() {
+        for item in FoodPreferences.items(newDisliked) where !disliked.contains(where: { Validation.comparisonKey($0) == Validation.comparisonKey(item) }) {
+            disliked.append(item)
+        }
+        newDisliked = ""
+    }
+
     private func save() {
         do {
             let targets = NutritionTargets(
@@ -94,7 +117,7 @@ struct GoalsEditorView: View {
                 goal: goal,
                 targets: targets,
                 preferences: preferences,
-                dislikedFoods: dislikedFoods
+                dislikedFoods: (disliked + FoodPreferences.items(newDisliked)).joined(separator: ", ")
             )
             dismiss()
         } catch {

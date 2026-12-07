@@ -110,23 +110,29 @@ public struct RecipeStore {
         try context.saveOrRollback("save the calculated nutrition")
     }
 
-    /// Recipes saved when Thermomix was a category become category Meals with
-    /// preparation method Thermomix. Safe to run at every launch.
+    /// Brings recipes saved by earlier versions up to date: their category and
+    /// meal type become meal tags, and a Thermomix category becomes the
+    /// preparation method. Safe to run at every launch; returns how many changed.
     @discardableResult
-    public func migrateLegacyThermomixCategory() throws -> Int {
-        let legacy = RecipeCategory.legacyThermomixRawValue
+    public func migrateLegacyFields() throws -> Int {
+        let current = Recipe.currentFieldsVersion
         let recipes = try context.fetchOrThrow(
-            FetchDescriptor<Recipe>(predicate: #Predicate<Recipe> { $0.categoryRaw == legacy }),
-            "update the recipe categories"
+            FetchDescriptor<Recipe>(predicate: #Predicate<Recipe> { $0.fieldsVersion < current }),
+            "update the recipes"
         )
         guard !recipes.isEmpty else { return 0 }
         for recipe in recipes {
-            recipe.categoryRaw = RecipeCategory.meals.rawValue
-            if recipe.prepMethodRaw == nil {
+            if recipe.categoryRaw == RecipeCategory.legacyThermomixRawValue, recipe.prepMethodRaw == nil {
                 recipe.prepMethodRaw = PrepMethod.thermomix.rawValue
             }
+            if recipe.mealTagsRaw.isEmpty {
+                recipe.mealTagsRaw = MealTags.encode(
+                    RecipeCategory.legacyMealTags(categoryRaw: recipe.categoryRaw, mealTypeRaw: recipe.mealTypeRaw)
+                )
+            }
+            recipe.fieldsVersion = current
         }
-        try context.saveOrRollback("update the recipe categories")
+        try context.saveOrRollback("update the recipes")
         return recipes.count
     }
 

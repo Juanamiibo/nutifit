@@ -38,7 +38,7 @@ final class RecipeLibraryUITests: XCTestCase {
         // Favorites scope shows it; Breakfasts does not.
         app.buttons["scope-favorites"].tap()
         XCTAssertTrue(app.staticTexts["Lentil Stew"].waitForExistence(timeout: 5))
-        app.buttons["scope-breakfasts"].tap()
+        app.buttons["scope-breakfast"].tap()
         XCTAssertTrue(app.staticTexts["No Matching Recipes"].waitForExistence(timeout: 5))
         app.buttons["scope-all"].tap()
 

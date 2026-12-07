@@ -17,8 +17,8 @@ concurrency:
 
 jobs:
   build-and-test:
-    # Intel image (same Xcode as macos-15): Apple-silicon runners were repeatedly unavailable.
-    runs-on: macos-15-intel
+    # Apple silicon (fast). If jobs are not acquired for lack of capacity, macos-15-intel also works (slower).
+    runs-on: macos-15
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4

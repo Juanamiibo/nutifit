@@ -23,10 +23,14 @@ public final class Recipe {
     public var title: String = ""
     /// The recipe's description ("description" is reserved by Swift).
     public var summary: String = ""
-    /// `RecipeCategory.rawValue`.
+    /// Legacy (before meal tags): `RecipeCategory.rawValue`. Read only by the migration.
     public var categoryRaw: String = RecipeCategory.meals.rawValue
-    /// `MealType.rawValue`, or nil if not set.
+    /// Legacy (before meal tags): `MealType.rawValue`. Read only by the migration.
     public var mealTypeRaw: String?
+    /// Meal tags, for example "breakfast,dinner" (see `MealTags`).
+    public var mealTagsRaw: String = ""
+    /// Version of the recipe fields: 0 = saved before meal tags and methods.
+    public var fieldsVersion: Int = 0
     public var servings: Int = 1
     public var prepMinutes: Int?
     /// `PrepMethod.rawValue` (Thermomix, Air Fryer, Oven...), or nil if not set.
@@ -53,19 +57,20 @@ public final class Recipe {
     public var createdAt: Date = Date()
     public var updatedAt: Date = Date()
 
+    /// Current version of the recipe fields.
+    public static let currentFieldsVersion = 2
+
     public init(id: UUID = UUID(), title: String = "", createdAt: Date = Date()) {
         self.id = id
         self.title = title
         self.createdAt = createdAt
         self.updatedAt = createdAt
+        self.fieldsVersion = Recipe.currentFieldsVersion
     }
 
-    public var category: RecipeCategory {
-        RecipeCategory(rawValue: categoryRaw) ?? .meals
-    }
-
-    public var mealType: MealType? {
-        mealTypeRaw.flatMap(MealType.init(rawValue:))
+    /// Meals this recipe is eaten at.
+    public var meals: Set<MealType> {
+        MealTags.decode(mealTagsRaw)
     }
 
     public var prepMethod: PrepMethod? {
@@ -88,8 +93,7 @@ public final class Recipe {
             id: id,
             title: title,
             perServing: perServing,
-            mealType: mealType,
-            category: category,
+            meals: meals,
             dislikedMatches: dislikedMatches(disliked)
         )
     }
@@ -135,8 +139,7 @@ public final class Recipe {
             title: title,
             summary: summary,
             ingredientNames: sortedIngredients.map(\.name),
-            category: category,
-            mealType: mealType,
+            meals: meals,
             isFavorite: isFavorite,
             servings: servings,
             prepMinutes: prepMinutes,
@@ -150,8 +153,7 @@ public final class Recipe {
         RecipeDraft(
             title: title,
             summary: summary,
-            category: category,
-            mealType: mealType,
+            meals: meals,
             servings: servings,
             prepMinutes: prepMinutes,
             prepMethod: prepMethod,
@@ -169,8 +171,8 @@ public final class Recipe {
     func apply(_ draft: RecipeDraft) {
         title = draft.title
         summary = draft.summary
-        categoryRaw = draft.category.rawValue
-        mealTypeRaw = draft.mealType?.rawValue
+        mealTagsRaw = MealTags.encode(draft.meals)
+        fieldsVersion = Recipe.currentFieldsVersion
         servings = draft.servings
         prepMinutes = draft.prepMinutes
         prepMethodRaw = draft.prepMethod?.rawValue

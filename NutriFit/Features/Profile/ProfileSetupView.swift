@@ -24,7 +24,7 @@ struct ProfileSetupView: View {
                 } header: {
                     Text("Create Your Profile")
                 } footer: {
-                    Text("Your diary, goals and water records are private to your profile. The recipe library is shared.")
+                    Text("NutriFit is for one person per iPhone. Your diary, goals and water records stay private on this iPhone; the recipe library is shared.")
                 }
 
                 Section {

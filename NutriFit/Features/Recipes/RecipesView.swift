@@ -11,6 +11,7 @@ struct RecipesView: View {
     @State private var filter = RecipeFilter()
     @State private var isCreating = false
     @State private var isFiltering = false
+    @State private var showDisliked = false
     @State private var pendingDeletion: Recipe?
     @State private var error: NutriFitError?
 
@@ -71,7 +72,11 @@ struct RecipesView: View {
 
     @ViewBuilder
     private var content: some View {
-        let visible = recipes.matching(filter)
+        let matching = recipes.matching(filter)
+        let disliked = profile.dislikedList
+        let liked = matching.filter { $0.dislikedMatches(disliked).isEmpty }
+        let hiddenCount = matching.count - liked.count
+        let visible = showDisliked ? matching : liked
         if recipes.isEmpty {
             ContentUnavailableView {
                 Label("No Recipes Yet", systemImage: "book")
@@ -81,20 +86,21 @@ struct RecipesView: View {
                 Button("New Recipe") { isCreating = true }
                     .buttonStyle(.borderedProminent)
             }
-        } else if visible.isEmpty {
+        } else if matching.isEmpty {
             ContentUnavailableView {
                 Label("No Matching Recipes", systemImage: "magnifyingglass")
             } description: {
-                Text("Try a different search, category or filter.")
+                Text("Try a different search, meal or filter.")
             } actions: {
                 if filter.activeFilterCount > 0 {
                     Button("Clear Filters") { filter.clearFilters() }
                 }
             }
         } else {
-            List(visible) { recipe in
+            List {
+                ForEach(visible) { recipe in
                 NavigationLink(value: recipe.id) {
-                    RecipeRow(recipe: recipe, disliked: profile.dislikedList)
+                    RecipeRow(recipe: recipe, disliked: disliked)
                 }
                 .swipeActions(edge: .trailing) {
                     Button("Delete", systemImage: "trash", role: .destructive) {
@@ -109,6 +115,19 @@ struct RecipesView: View {
                         toggleFavorite(recipe)
                     }
                     .tint(.yellow)
+                }
+                }
+                if hiddenCount > 0 {
+                    Section {
+                        Button(showDisliked
+                            ? "Hide recipes with foods you don't like"
+                            : "Show \(hiddenCount) hidden \(hiddenCount == 1 ? "recipe" : "recipes") with foods you don't like") {
+                            showDisliked.toggle()
+                        }
+                        .accessibilityIdentifier("toggleDislikedButton")
+                    } footer: {
+                        Text("Set in Profile › Foods I Don't Like.")
+                    }
                 }
             }
         }
@@ -180,12 +199,17 @@ struct RecipeRow: View {
             VStack(alignment: .leading, spacing: 3) {
                 Text(recipe.title)
                     .font(.body.weight(.medium))
+                if !recipe.meals.isEmpty {
+                    Text(MealTags.displayText(recipe.meals))
+                        .font(.caption)
+                        .foregroundStyle(.tint)
+                }
                 Text(subtitle)
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                 let matches = recipe.dislikedMatches(disliked)
                 if !matches.isEmpty {
-                    Text("Contains: \(matches.joined(separator: ", "))")
+                    Text("Contains \(matches.joined(separator: ", ")) · a food you don't like")
                         .font(.caption)
                         .foregroundStyle(.orange)
                 }

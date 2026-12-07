@@ -3,8 +3,9 @@ import SwiftData
 import NutriFitCore
 import NutriFitData
 
-/// Today at a glance: progress towards the profile's targets, the four meals with
-/// quick add, and recipe suggestions for the meals not logged yet.
+/// Today at a glance: progress towards the profile's targets, the next meal to
+/// log (by time of day) with a quick add button and recipe ideas, and the four
+/// meals of the day.
 struct HomeView: View {
     let profile: Profile
     @State private var addingTo: MealType?
@@ -29,7 +30,7 @@ struct HomeView: View {
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
                     Button {
-                        addingTo = MealType.suggested(at: Date())
+                        addingTo = MealType.suggested(at: AppClock.now())
                     } label: {
                         Label("Add Food", systemImage: "plus")
                     }
@@ -76,17 +77,17 @@ private struct TodayOverview: View {
 
     var body: some View {
         let summary = DaySummary(lines: entries.map(\.line))
-        let groups = MealSuggestionService.groups(profile: profile, entries: entries, recipes: recipes)
+        let proposal = MealSuggestionService.nextMeal(profile: profile, entries: entries, recipes: recipes, at: AppClock.now())
         List {
             Section {
                 DaySummaryCard(summary: summary, targets: profile.targets)
             }
-            Section("Meals") {
+            nextMealSection(proposal)
+            Section("Today's Meals") {
                 ForEach(MealType.allCases) { meal in
                     mealRow(meal, entries: entries.filter { $0.mealType == meal }, summary: summary)
                 }
             }
-            suggestionsSection(groups)
         }
     }
 
@@ -115,34 +116,45 @@ private struct TodayOverview: View {
         }
     }
 
+    /// The next meal not logged yet: a quick add button and, with targets, recipe ideas.
     @ViewBuilder
-    private func suggestionsSection(_ groups: [MealSuggestionGroup]?) -> some View {
-        if let groups {
-            ForEach(groups) { group in
-                Section {
-                    if group.suggestions.isEmpty {
-                        Text("No recipe in the library fits what is left for this meal.")
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
+    private func nextMealSection(_ proposal: NextMealProposal?) -> some View {
+        if let proposal {
+            Section {
+                Button {
+                    onAdd(proposal.meal)
+                } label: {
+                    Label("Add \(proposal.meal.displayName)", systemImage: "plus.circle.fill")
+                        .font(.headline)
+                }
+                .accessibilityIdentifier("addNextMealButton")
+                if proposal.budget == nil {
+                    Text("Set your daily targets in Profile to get recipe ideas for this meal.")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                } else if proposal.suggestions.isEmpty {
+                    Text("No recipe in the library fits what is left for this meal.")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
+                ForEach(proposal.suggestions) { suggestion in
+                    Button {
+                        log(suggestion, for: proposal.meal)
+                    } label: {
+                        SuggestionRow(suggestion: suggestion)
                     }
-                    ForEach(group.suggestions) { suggestion in
-                        Button {
-                            log(suggestion, for: group.meal)
-                        } label: {
-                            SuggestionRow(suggestion: suggestion)
-                        }
-                        .accessibilityIdentifier("suggestion-\(group.meal.rawValue)")
-                    }
-                } header: {
-                    Text("Ideas for \(group.meal.displayName)")
-                } footer: {
-                    Text("About \(NutritionFormat.kcal(group.budget.energyKcal)) fits what is left of your targets.")
+                    .accessibilityIdentifier("suggestion-\(proposal.meal.rawValue)")
+                }
+            } header: {
+                Text("Next: \(proposal.meal.displayName)")
+            } footer: {
+                if let budget = proposal.budget {
+                    Text("About \(NutritionFormat.kcal(budget.energyKcal)) fits what is left of your targets.")
                 }
             }
         } else {
             Section {
-                Text("Set your daily targets in Profile to get recipe ideas for the rest of the day.")
-                    .font(.subheadline)
+                Label("All meals are logged for today.", systemImage: "checkmark.circle")
                     .foregroundStyle(.secondary)
             }
         }

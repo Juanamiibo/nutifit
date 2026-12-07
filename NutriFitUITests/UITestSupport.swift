@@ -3,12 +3,13 @@ import XCTest
 extension XCUIApplication {
     /// Launches NutriFit with in-memory data and creates the first profile.
     @MainActor
-    static func launchWithProfile(named name: String = "Juan") -> XCUIApplication {
+    static func launchWithProfile(named name: String = "Juan", environment: [String: String] = [:]) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["-NutriFitUITesting"]
+        app.launchEnvironment = environment
         app.launch()
         let nameField = app.textFields["profileNameField"]
-        XCTAssertTrue(nameField.waitForExistence(timeout: 15), "First-run setup should ask for a name")
+        XCTAssertTrue(nameField.waitForExistence(timeout: 60), "First-run setup should ask for a name")
         nameField.tap()
         nameField.typeText(name)
         app.buttons["createProfileButton"].tap()

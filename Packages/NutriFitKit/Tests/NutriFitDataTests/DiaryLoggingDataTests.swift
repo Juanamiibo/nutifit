@@ -24,7 +24,7 @@ struct DiaryLoggingDataTests {
 
         init() throws {
             stack = try TestStack()
-            profile = try ProfileStore(context: stack.context).create(name: "Juan")
+            profile = try ProfileStore(context: stack.context, maximumProfiles: 2).create(name: "Juan")
         }
     }
 
@@ -106,7 +106,7 @@ struct DiaryLoggingDataTests {
         let stack = f.stack
         let juanDiary = f.diary
         defer { withExtendedLifetime(f) {} }
-        let dad = try ProfileStore(context: stack.context).create(name: "Dad")
+        let dad = try ProfileStore(context: stack.context, maximumProfiles: 2).create(name: "Dad")
         let dadDiary = DiaryStore(context: stack.context, profileID: dad.id)
         try juanDiary.log(.food(chicken), name: "Chicken", quantity: 150, unit: "g", mealType: .lunch, on: day)
         #expect(try dadDiary.summary(on: day).entryCount == 0)
@@ -122,7 +122,7 @@ struct DiaryLoggingDataTests {
         let profileID: UUID
         do {
             let stack = try TestStack(location: .onDisk(directory: directory))
-            profileID = try ProfileStore(context: stack.context).create(name: "Juan").id
+            profileID = try ProfileStore(context: stack.context, maximumProfiles: 2).create(name: "Juan").id
             try DiaryStore(context: stack.context, profileID: profileID)
                 .log(.food(chicken), name: "Chicken", quantity: 150, unit: "g", mealType: .lunch, on: day)
         }

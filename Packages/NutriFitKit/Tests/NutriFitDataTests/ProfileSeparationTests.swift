@@ -25,7 +25,7 @@ struct ProfileSeparationTests {
 
     private func makeFixture() throws -> Fixture {
         let stack = try TestStack()
-        let profiles = ProfileStore(context: stack.context)
+        let profiles = ProfileStore(context: stack.context, maximumProfiles: 2)
         return Fixture(stack: stack, juan: try profiles.create(name: "Juan"), dad: try profiles.create(name: "Dad"))
     }
 
@@ -79,7 +79,7 @@ struct ProfileSeparationTests {
         try RecipeStore(context: f.stack.context).create(RecipeDraft(title: "Shared stew"))
 
         let juanID = f.juan.id
-        try ProfileStore(context: f.stack.context).delete(f.juan)
+        try ProfileStore(context: f.stack.context, maximumProfiles: 2).delete(f.juan)
 
         // Nothing of Juan remains, not even orphaned records.
         let orphanDiary = try f.stack.context.fetch(FetchDescriptor<DiaryEntry>(predicate: #Predicate<DiaryEntry> { $0.profileID == juanID }))

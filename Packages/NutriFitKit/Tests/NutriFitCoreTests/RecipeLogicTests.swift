@@ -77,8 +77,7 @@ struct RecipeNutritionTests {
 struct RecipeFilterTests {
     private func recipe(
         _ title: String,
-        category: RecipeCategory = .meals,
-        mealType: MealType? = nil,
+        meals: Set<MealType> = [],
         favorite: Bool = false,
         prep: Int? = nil,
         perServing: Nutrients? = nil,
@@ -91,8 +90,7 @@ struct RecipeFilterTests {
             title: title,
             summary: summary,
             ingredientNames: ingredients,
-            category: category,
-            mealType: mealType,
+            meals: meals,
             isFavorite: favorite,
             servings: 2,
             prepMinutes: prep,
@@ -103,13 +101,13 @@ struct RecipeFilterTests {
 
     private var library: [RecipeFacts] {
         [
-            recipe("Overnight oats", category: .breakfasts, mealType: .breakfast, favorite: true, prep: 5,
+            recipe("Overnight oats", meals: [.breakfast, .snack], favorite: true, prep: 5,
                    perServing: Nutrients(energyKcal: 350, protein: 15, carbohydrates: 50, fat: 9), ingredients: ["oats", "milk"]),
-            recipe("Chicken curry", category: .dinners, mealType: .dinner, prep: 40,
+            recipe("Chicken curry", meals: [.lunch, .dinner], prep: 40,
                    perServing: Nutrients(energyKcal: 600, protein: 45, carbohydrates: 50, fat: 22), ingredients: ["chicken", "rice"]),
-            recipe("Lentil stew", category: .meals, mealType: .lunch, favorite: true, prep: 30,
+            recipe("Lentil stew", meals: [.lunch], favorite: true, prep: 30,
                    perServing: Nutrients(energyKcal: 450, protein: 25, carbohydrates: 60, fat: 8), ingredients: ["lentils", "chorizo"], method: .thermomix),
-            recipe("Mystery soup", category: .meals, summary: "Grandma's soup")
+            recipe("Mystery soup", summary: "Grandma's soup")
         ]
     }
 
@@ -125,9 +123,11 @@ struct RecipeFilterTests {
         var filter = RecipeFilter()
         filter.scope = .favorites
         #expect(titles(filter) == ["Lentil stew", "Overnight oats"])
-        filter.scope = .category(.meals)
-        #expect(titles(filter) == ["Lentil stew", "Mystery soup"])
-        filter.scope = .category(.breakfasts)
+        filter.scope = .meal(.lunch)
+        #expect(titles(filter) == ["Chicken curry", "Lentil stew"], "Recipes can have several meal tags")
+        filter.scope = .meal(.dinner)
+        #expect(titles(filter) == ["Chicken curry"])
+        filter.scope = .meal(.snack)
         #expect(titles(filter) == ["Overnight oats"])
     }
 
@@ -171,12 +171,21 @@ struct RecipeFilterTests {
         #expect(filter.prepMethod == nil)
     }
 
-    @Test func prepTimeAndMealTypeFilters() {
+    @Test func prepTimeAndMealScopeFilters() {
         var filter = RecipeFilter()
         filter.maxPrepMinutes = 30
         #expect(titles(filter) == ["Lentil stew", "Overnight oats"])
-        filter.mealType = .lunch
+        filter.scope = .meal(.lunch)
         #expect(titles(filter) == ["Lentil stew"])
+    }
+
+    @Test func mealTagsRoundTripAndLegacyMapping() {
+        #expect(MealTags.encode([.dinner, .breakfast]) == "breakfast,dinner")
+        #expect(MealTags.decode("breakfast,dinner,unknown") == [.breakfast, .dinner])
+        #expect(MealTags.displayText([.dinner, .lunch]) == "Lunch, Dinner")
+        #expect(RecipeCategory.legacyMealTags(categoryRaw: "breakfasts", mealTypeRaw: nil) == [.breakfast])
+        #expect(RecipeCategory.legacyMealTags(categoryRaw: "meals", mealTypeRaw: "dinner") == [.lunch, .dinner])
+        #expect(RecipeCategory.legacyMealTags(categoryRaw: "thermomix", mealTypeRaw: nil).isEmpty)
     }
 
     @Test func filtersCombineWithScopeAndSearch() {

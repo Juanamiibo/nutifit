@@ -3,8 +3,8 @@ import SwiftData
 import NutriFitCore
 import NutriFitData
 
-/// Active profile, switching between profiles, and adding/renaming/deleting them.
-/// (Goals, preferences and notifications are added in later phases.)
+/// The profile of this iPhone: name, goals and preferences, and deletion.
+/// NutriFit uses one profile per iPhone (each person has their own phone).
 struct ProfileView: View {
     let activeProfile: Profile
 
@@ -23,23 +23,25 @@ struct ProfileView: View {
         func value(_ number: Double?, _ unit: String) -> String {
             number.map { "\(NumberInput.text($0)) \(unit)" } ?? "Not set"
         }
+        let disliked = activeProfile.dislikedList
         return Section {
-            Button {
-                isEditingGoals = true
-            } label: {
-                LabeledContent("Goal", value: activeProfile.goal.displayName)
-            }
-            .accessibilityIdentifier("editGoalsButton")
+            LabeledContent("Goal", value: activeProfile.goal.displayName)
             LabeledContent("Calories", value: value(targets.energyKcal, "kcal"))
             LabeledContent("Protein", value: value(targets.protein, "g"))
             LabeledContent("Carbohydrates", value: value(targets.carbohydrates, "g"))
             LabeledContent("Fat", value: value(targets.fat, "g"))
             LabeledContent("Preferences", value: activeProfile.preferences.isEmpty ? "None" : activeProfile.preferences)
-            LabeledContent("Foods I Don't Like", value: activeProfile.dislikedFoods.isEmpty ? "None" : activeProfile.dislikedFoods)
+            LabeledContent("Foods I Don't Like", value: disliked.isEmpty ? "None" : "\(disliked.count)")
+            Button {
+                isEditingGoals = true
+            } label: {
+                Label("Edit Goals & Preferences", systemImage: "pencil")
+            }
+            .accessibilityIdentifier("editGoalsButton")
         } header: {
             Text("Goals & Preferences")
         } footer: {
-            Text("Personal reference values that you enter. Tap Goal to edit.")
+            Text("Personal reference values that you enter; you can change them at any time.")
         }
     }
 
@@ -48,27 +50,31 @@ struct ProfileView: View {
             List {
                 Section {
                     header
-                }
-
-                Section {
-                    ForEach(profiles) { profile in
-                        row(for: profile)
-                    }
-                    if profiles.count < ProfileRules.maximumProfiles {
-                        Button {
-                            editorMode = .create
-                        } label: {
-                            Label("Add Profile", systemImage: "plus")
-                        }
-                        .accessibilityIdentifier("addProfileButton")
-                    }
-                } header: {
-                    Text("Profiles")
                 } footer: {
-                    Text("Each profile has its own private diary, goals and water records. Recipes are shared.")
+                    Text("Your diary, goals and water records stay private on this iPhone. The recipe library is shared.")
                 }
 
                 goalsSection
+
+                // Only for iPhones that kept two profiles from an earlier version.
+                if profiles.count > 1 {
+                    Section {
+                        ForEach(profiles) { profile in
+                            row(for: profile)
+                        }
+                    } header: {
+                        Text("Profiles on This iPhone")
+                    } footer: {
+                        Text("NutriFit now uses one profile per iPhone. Delete the one you don't use.")
+                    }
+                }
+
+                Section {
+                    Button("Delete Profile", role: .destructive) {
+                        profilePendingDeletion = activeProfile
+                    }
+                    .accessibilityIdentifier("deleteProfileButton")
+                }
             }
             .navigationTitle("Profile")
             .sheet(item: $editorMode) { mode in
@@ -105,7 +111,7 @@ struct ProfileView: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(activeProfile.name)
                     .font(.title3.weight(.semibold))
-                Text("Active profile")
+                Text("This iPhone")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
             }

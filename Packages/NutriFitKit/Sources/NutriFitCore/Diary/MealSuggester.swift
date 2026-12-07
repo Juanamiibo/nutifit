@@ -5,26 +5,21 @@ public struct SuggestionCandidate: Hashable, Sendable, Identifiable {
     public var id: UUID
     public var title: String
     public var perServing: Nutrients
-    public var mealType: MealType?
-    public var category: RecipeCategory
+    /// Meal tags of the recipe; empty = suits any meal equally.
+    public var meals: Set<MealType>
     /// Disliked foods found in the recipe; such recipes are never suggested.
     public var dislikedMatches: [String]
 
-    public init(id: UUID, title: String, perServing: Nutrients, mealType: MealType?, category: RecipeCategory, dislikedMatches: [String] = []) {
+    public init(id: UUID, title: String, perServing: Nutrients, meals: Set<MealType> = [], dislikedMatches: [String] = []) {
         self.id = id
         self.title = title
         self.perServing = perServing
-        self.mealType = mealType
-        self.category = category
+        self.meals = meals
         self.dislikedMatches = dislikedMatches
     }
 
     func suits(_ meal: MealType) -> Bool {
-        if let mealType { return mealType == meal }
-        switch (category, meal) {
-        case (.breakfasts, .breakfast), (.meals, .lunch), (.dinners, .dinner): return true
-        default: return false
-        }
+        meals.contains(meal)
     }
 }
 

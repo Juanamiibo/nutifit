@@ -18,8 +18,7 @@ struct RecipeLibraryTests {
         RecipeDraft(
             title: "Lentil stew",
             summary: "Hearty winter stew",
-            category: .meals,
-            mealType: .lunch,
+            meals: [.lunch, .dinner],
             servings: 4,
             prepMinutes: 45,
             prepMethod: .thermomix,
@@ -114,7 +113,7 @@ struct RecipeLibraryTests {
         let store = RecipeStore(context: stack.context)
         try store.create(stewDraft())
         try store.create(RecipeDraft(
-            title: "Protein pancakes", category: .breakfasts, mealType: .breakfast, servings: 2, prepMinutes: 15,
+            title: "Protein pancakes", meals: [.breakfast], servings: 2, prepMinutes: 15,
             ingredients: IngredientLineParser.parseList("2 eggs\n40 g oats"),
             nutrition: RecipeNutrition(values: Nutrients(energyKcal: 380, protein: 30, carbohydrates: 35, fat: 12), basis: .perServing)
         ))

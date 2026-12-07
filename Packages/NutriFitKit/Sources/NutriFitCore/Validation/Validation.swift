@@ -2,8 +2,8 @@ import Foundation
 
 /// Rules for profiles.
 public enum ProfileRules {
-    /// NutriFit is designed for two people.
-    public static let maximumProfiles = 2
+    /// One person per iPhone: each of the two users has the app on their own phone.
+    public static let maximumProfiles = 1
     public static let maximumNameLength = 30
 
     /// Returns the trimmed name if it is acceptable.

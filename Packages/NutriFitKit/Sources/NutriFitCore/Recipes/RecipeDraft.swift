@@ -8,8 +8,8 @@ import Foundation
 public struct RecipeDraft: Hashable, Sendable {
     public var title: String
     public var summary: String
-    public var category: RecipeCategory
-    public var mealType: MealType?
+    /// Meals this recipe is eaten at (tags, any number; empty = not set).
+    public var meals: Set<MealType>
     public var servings: Int
     public var prepMinutes: Int?
     public var prepMethod: PrepMethod?
@@ -27,8 +27,7 @@ public struct RecipeDraft: Hashable, Sendable {
     public init(
         title: String = "",
         summary: String = "",
-        category: RecipeCategory = .meals,
-        mealType: MealType? = nil,
+        meals: Set<MealType> = [],
         servings: Int = 1,
         prepMinutes: Int? = nil,
         prepMethod: PrepMethod? = nil,
@@ -42,8 +41,7 @@ public struct RecipeDraft: Hashable, Sendable {
     ) {
         self.title = title
         self.summary = summary
-        self.category = category
-        self.mealType = mealType
+        self.meals = meals
         self.servings = servings
         self.prepMinutes = prepMinutes
         self.prepMethod = prepMethod

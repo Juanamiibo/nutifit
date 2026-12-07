@@ -55,8 +55,7 @@ public enum NumberInput {
 public struct RecipeForm: Hashable, Sendable {
     public var title = ""
     public var summary = ""
-    public var category: RecipeCategory = .meals
-    public var mealType: MealType?
+    public var meals: Set<MealType> = []
     public var servings = 1
     public var prepMinutes = ""
     public var prepMethod: PrepMethod?
@@ -86,8 +85,7 @@ public struct RecipeForm: Hashable, Sendable {
     public init(draft: RecipeDraft) {
         title = draft.title
         summary = draft.summary
-        category = draft.category
-        mealType = draft.mealType
+        meals = draft.meals
         servings = draft.servings
         prepMinutes = NumberInput.text(draft.prepMinutes)
         prepMethod = draft.prepMethod
@@ -127,8 +125,7 @@ public struct RecipeForm: Hashable, Sendable {
         try RecipeDraft(
             title: title,
             summary: summary,
-            category: category,
-            mealType: mealType,
+            meals: meals,
             servings: servings,
             prepMinutes: NumberInput.integer(prepMinutes, field: "Preparation time"),
             prepMethod: prepMethod,

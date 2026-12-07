@@ -2,35 +2,40 @@
 import Foundation
 import NutriFitCore
 
-/// Suggestions for one meal of the day.
-public struct MealSuggestionGroup: Identifiable, Sendable {
+/// What Home proposes now: the next meal not logged yet (by time of day and the
+/// profile's meal times) and, when targets are set, recipes that fit it.
+public struct NextMealProposal: Sendable {
     public var meal: MealType
-    public var budget: Nutrients
+    /// This meal's share of what is left of the targets; nil without a calorie target.
+    public var budget: Nutrients?
     public var suggestions: [MealSuggestion]
-    public var id: MealType { meal }
 }
 
-/// Builds today's recipe suggestions for a profile from its targets, what it has
-/// logged and the shared library. Nil when the profile has no calorie target.
 @MainActor
 public enum MealSuggestionService {
-    public static func groups(profile: Profile, entries: [DiaryEntry], recipes: [Recipe]) -> [MealSuggestionGroup]? {
+    /// Nil when every meal of the day is already logged.
+    public static func nextMeal(
+        profile: Profile,
+        entries: [DiaryEntry],
+        recipes: [Recipe],
+        at date: Date = Date(),
+        schedule: MealSchedule = .standard
+    ) -> NextMealProposal? {
+        let logged = Set(entries.map(\.mealType))
+        guard let meal = schedule.upcomingMeal(at: date, logged: logged) else { return nil }
         let targets = profile.targets
-        guard targets.energyKcal != nil else { return nil }
+        let remaining = MealSuggester.remainingMeals(logged: logged)
         let consumed = entries.map(\.nutrients).total()
-        let remaining = MealSuggester.remainingMeals(logged: Set(entries.map(\.mealType)))
+        guard let budget = MealSuggester.budget(for: meal, remainingMeals: remaining, targets: targets, consumed: consumed) else {
+            return NextMealProposal(meal: meal, budget: nil, suggestions: [])
+        }
         let disliked = profile.dislikedList
         let candidates = recipes.compactMap { $0.suggestionCandidate(disliked: disliked) }
-        return remaining.compactMap { meal in
-            guard let budget = MealSuggester.budget(for: meal, remainingMeals: remaining, targets: targets, consumed: consumed) else {
-                return nil
-            }
-            return MealSuggestionGroup(
-                meal: meal,
-                budget: budget,
-                suggestions: MealSuggester.suggestions(for: meal, budget: budget, targets: targets, candidates: candidates)
-            )
-        }
+        return NextMealProposal(
+            meal: meal,
+            budget: budget,
+            suggestions: MealSuggester.suggestions(for: meal, budget: budget, targets: targets, candidates: candidates)
+        )
     }
 }
 #endif

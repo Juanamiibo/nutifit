@@ -21,7 +21,7 @@ struct PersistenceTests {
         do {
             // First "launch": write data, then let the container go away.
             let stack = try TestStack(location: .onDisk(directory: directory))
-            let profile = try ProfileStore(context: stack.context).create(name: "Juan")
+            let profile = try ProfileStore(context: stack.context, maximumProfiles: 2).create(name: "Juan")
             profileID = profile.id
             try DiaryStore(context: stack.context, profileID: profileID)
                 .add(name: "Oats", mealType: .breakfast, nutrients: Nutrients(energyKcal: 380, protein: 13, carbohydrates: 60, fat: 7), on: day)
@@ -46,7 +46,7 @@ struct PersistenceTests {
 
         do {
             let stack = try TestStack(location: .onDisk(directory: directory))
-            let profile = try ProfileStore(context: stack.context).create(name: "Juan")
+            let profile = try ProfileStore(context: stack.context, maximumProfiles: 2).create(name: "Juan")
             try DiaryStore(context: stack.context, profileID: profile.id)
                 .add(name: "Oats", mealType: .breakfast, nutrients: .zero, on: day)
             try WaterStore(context: stack.context, profileID: profile.id).add(milliliters: 250, on: day)

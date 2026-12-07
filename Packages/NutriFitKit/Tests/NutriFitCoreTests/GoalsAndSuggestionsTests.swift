@@ -43,8 +43,8 @@ struct GoalsTests {
 struct MealSuggestionTests {
     private let targets = NutritionTargets(energyKcal: 2000, protein: 120, carbohydrates: 220, fat: 70)
 
-    private func candidate(_ title: String, _ kcal: Double, _ p: Double, _ c: Double, _ f: Double, meal: MealType? = nil, category: RecipeCategory = .meals, disliked: [String] = []) -> SuggestionCandidate {
-        SuggestionCandidate(id: UUID(), title: title, perServing: Nutrients(energyKcal: kcal, protein: p, carbohydrates: c, fat: f), mealType: meal, category: category, dislikedMatches: disliked)
+    private func candidate(_ title: String, _ kcal: Double, _ p: Double, _ c: Double, _ f: Double, meal: MealType? = nil, disliked: [String] = []) -> SuggestionCandidate {
+        SuggestionCandidate(id: UUID(), title: title, perServing: Nutrients(energyKcal: kcal, protein: p, carbohydrates: c, fat: f), meals: meal.map { [$0] } ?? [], dislikedMatches: disliked)
     }
 
     @Test func remainingMealsAreThoseWithoutEntries() {
@@ -102,5 +102,44 @@ struct MealSuggestionTests {
         let budget = Nutrients(energyKcal: 500, protein: 30, carbohydrates: 50, fat: 15)
         let candidates = (0..<6).map { candidate("Recipe \($0)", 480 + Double($0) * 10, 30, 50, 15) }
         #expect(MealSuggester.suggestions(for: .lunch, budget: budget, targets: targets, candidates: candidates).count == 3)
+    }
+}
+
+@Suite("Meal schedule")
+struct MealScheduleTests {
+    private var calendar: Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "Europe/Madrid")!
+        return calendar
+    }
+
+    private func at(_ hour: Int, _ minute: Int = 0) -> Date {
+        calendar.date(from: DateComponents(year: 2026, month: 12, day: 7, hour: hour, minute: minute))!
+    }
+
+    @Test func proposesTheNextMealNotLoggedYet() {
+        let schedule = MealSchedule.standard
+        #expect(schedule.upcomingMeal(at: at(7), logged: [], calendar: calendar) == .breakfast)
+        #expect(schedule.upcomingMeal(at: at(9, 45), logged: [], calendar: calendar) == .breakfast, "Within 90 minutes of 8:30")
+        #expect(schedule.upcomingMeal(at: at(10, 30), logged: [], calendar: calendar) == .lunch, "Breakfast time is long past")
+        #expect(schedule.upcomingMeal(at: at(13), logged: [.breakfast], calendar: calendar) == .lunch)
+        #expect(schedule.upcomingMeal(at: at(15), logged: [.breakfast, .lunch], calendar: calendar) == .snack)
+        #expect(schedule.upcomingMeal(at: at(20), logged: [.breakfast, .lunch, .snack], calendar: calendar) == .dinner)
+    }
+
+    @Test func lateAtNightTheLastMissingMealIsProposed() {
+        #expect(MealSchedule.standard.upcomingMeal(at: at(23, 30), logged: [.breakfast, .lunch], calendar: calendar) == .dinner)
+    }
+
+    @Test func nothingWhenEveryMealIsLogged() {
+        #expect(MealSchedule.standard.upcomingMeal(at: at(12), logged: Set(MealType.allCases), calendar: calendar) == nil)
+    }
+
+    @Test func customTimesAreRespected() {
+        var schedule = MealSchedule.standard
+        schedule.set(MealTime(hour: 13, minute: 0), for: .lunch)
+        #expect(schedule.time(for: .lunch).text == "13:00")
+        #expect(schedule.upcomingMeal(at: at(14, 45), logged: [.breakfast], calendar: calendar) == .snack, "13:00 + 90 min has passed")
+        #expect(MealTime(hour: 8, minute: 5).text == "08:05")
     }
 }

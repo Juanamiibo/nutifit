@@ -16,7 +16,7 @@ struct CRUDTests {
 
     @Test func profileCreateReadRenameDelete() throws {
         let stack = try TestStack()
-        let store = ProfileStore(context: stack.context)
+        let store = ProfileStore(context: stack.context, maximumProfiles: 2)
 
         let created = try store.create(name: "  Juan ")
         #expect(created.name == "Juan")
@@ -31,18 +31,17 @@ struct CRUDTests {
         #expect(try store.profile(id: created.id) == nil)
     }
 
-    @Test func profileLimitIsEnforced() throws {
+    @Test func onlyOneProfilePerIPhone() throws {
         let stack = try TestStack()
         let store = ProfileStore(context: stack.context)
         try store.create(name: "Juan")
-        try store.create(name: "Dad")
-        #expect(throws: NutriFitError.self) { try store.create(name: "Third") }
-        #expect(try store.allProfiles().count == 2)
+        #expect(throws: NutriFitError.self) { try store.create(name: "Jorge") }
+        #expect(try store.allProfiles().count == 1)
     }
 
     @Test func duplicateProfileNamesAreRejected() throws {
         let stack = try TestStack()
-        let store = ProfileStore(context: stack.context)
+        let store = ProfileStore(context: stack.context, maximumProfiles: 2)
         try store.create(name: "Juan")
         let dad = try store.create(name: "Dad")
         #expect(throws: NutriFitError.self) { try store.rename(dad, to: "JUAN") }
@@ -54,7 +53,7 @@ struct CRUDTests {
 
     @Test func invalidRenameLeavesProfileUnchanged() throws {
         let stack = try TestStack()
-        let store = ProfileStore(context: stack.context)
+        let store = ProfileStore(context: stack.context, maximumProfiles: 2)
         let profile = try store.create(name: "Juan")
         #expect(throws: NutriFitError.self) { try store.rename(profile, to: "   ") }
         #expect(try store.profile(id: profile.id)?.name == "Juan")
@@ -64,7 +63,7 @@ struct CRUDTests {
 
     @Test func diaryEntryCreateReadUpdateDelete() throws {
         let stack = try TestStack()
-        let profile = try ProfileStore(context: stack.context).create(name: "Juan")
+        let profile = try ProfileStore(context: stack.context, maximumProfiles: 2).create(name: "Juan")
         let diary = DiaryStore(context: stack.context, profileID: profile.id)
 
         let entry = try diary.add(name: "Toast", mealType: .breakfast, nutrients: toast, on: day)
@@ -89,7 +88,7 @@ struct CRUDTests {
 
     @Test func diaryEntriesAreOrderedByDayMealAndTime() throws {
         let stack = try TestStack()
-        let profile = try ProfileStore(context: stack.context).create(name: "Juan")
+        let profile = try ProfileStore(context: stack.context, maximumProfiles: 2).create(name: "Juan")
         let diary = DiaryStore(context: stack.context, profileID: profile.id)
         try diary.add(name: "Dinner 1", mealType: .dinner, nutrients: toast, on: day)
         try diary.add(name: "Breakfast 1", mealType: .breakfast, nutrients: toast, on: day)
@@ -103,7 +102,7 @@ struct CRUDTests {
 
     @Test func invalidDiaryInputIsRejectedWithoutSaving() throws {
         let stack = try TestStack()
-        let profile = try ProfileStore(context: stack.context).create(name: "Juan")
+        let profile = try ProfileStore(context: stack.context, maximumProfiles: 2).create(name: "Juan")
         let diary = DiaryStore(context: stack.context, profileID: profile.id)
         #expect(throws: NutriFitError.self) {
             try diary.add(name: " ", mealType: .lunch, nutrients: toast, on: day)
@@ -118,7 +117,7 @@ struct CRUDTests {
 
     @Test func waterCreateReadUpdateDelete() throws {
         let stack = try TestStack()
-        let profile = try ProfileStore(context: stack.context).create(name: "Juan")
+        let profile = try ProfileStore(context: stack.context, maximumProfiles: 2).create(name: "Juan")
         let water = WaterStore(context: stack.context, profileID: profile.id)
 
         let glass = try water.add(milliliters: 250, on: day)

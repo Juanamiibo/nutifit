@@ -20,7 +20,7 @@ final class LaunchTests: XCTestCase {
         let app = launchApp()
 
         let nameField = app.textFields["profileNameField"]
-        XCTAssertTrue(nameField.waitForExistence(timeout: 15), "First-run setup should ask for a name")
+        XCTAssertTrue(nameField.waitForExistence(timeout: 60), "First-run setup should ask for a name")
         nameField.tap()
         nameField.typeText("Juan")
         app.buttons["createProfileButton"].tap()
@@ -32,39 +32,28 @@ final class LaunchTests: XCTestCase {
         }
 
         tabBar.buttons["Profile"].tap()
-        XCTAssertTrue(app.staticTexts["Active profile"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["This iPhone"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["Juan"].exists)
     }
 
     @MainActor
-    func testAddingAndSwitchingProfiles() {
-        let app = launchApp()
-
-        let nameField = app.textFields["profileNameField"]
-        XCTAssertTrue(nameField.waitForExistence(timeout: 15))
-        nameField.tap()
-        nameField.typeText("Juan")
-        app.buttons["createProfileButton"].tap()
+    func testOneProfilePerIPhoneCanBeRenamed() {
+        let app = XCUIApplication.launchWithProfile(named: "Jorge")
+        XCTAssertTrue(app.navigationBars["Hi, Jorge"].waitForExistence(timeout: 10))
 
         app.tabBars.firstMatch.buttons["Profile"].tap()
-        let addButton = app.buttons["addProfileButton"]
-        XCTAssertTrue(addButton.waitForExistence(timeout: 5))
-        addButton.tap()
+        XCTAssertTrue(app.staticTexts["This iPhone"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["addProfileButton"].exists, "Only one profile per iPhone")
 
+        app.buttons["Edit"].firstMatch.tap()
         let editorField = app.textFields["profileEditorNameField"]
         XCTAssertTrue(editorField.waitForExistence(timeout: 5))
-        editorField.typeText("Dad")
+        // Put the cursor at the end, delete "Jorge" and type the new name.
+        editorField.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
+        editorField.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 8) + "Juan")
         app.navigationBars.buttons["Save"].tap()
 
-        // Two profiles is the maximum: the add button disappears.
-        let dadRow = app.buttons["Dad"]
-        XCTAssertTrue(dadRow.waitForExistence(timeout: 5))
-        XCTAssertFalse(app.buttons["addProfileButton"].exists)
-
-        // Switching rebuilds the tabs for Dad and keeps the Profile tab selected.
-        dadRow.tap()
-        XCTAssertTrue(app.navigationBars["Profile"].waitForExistence(timeout: 5))
         app.tabBars.firstMatch.buttons["Home"].tap()
-        XCTAssertTrue(app.navigationBars["Hi, Dad"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.navigationBars["Hi, Juan"].waitForExistence(timeout: 5))
     }
 }

@@ -7,9 +7,13 @@ import NutriFitCore
 @MainActor
 public struct ProfileStore {
     private let context: ModelContext
+    private let maximumProfiles: Int
 
-    public init(context: ModelContext) {
+    /// - Parameter maximumProfiles: the app allows one profile per iPhone; tests
+    ///   pass more to check that personal data of two profiles never mixes.
+    public init(context: ModelContext, maximumProfiles: Int = ProfileRules.maximumProfiles) {
         self.context = context
+        self.maximumProfiles = maximumProfiles
     }
 
     /// All profiles, oldest first.
@@ -27,9 +31,11 @@ public struct ProfileStore {
     @discardableResult
     public func create(name: String) throws -> Profile {
         let existing = try allProfiles()
-        guard existing.count < ProfileRules.maximumProfiles else {
+        guard existing.count < maximumProfiles else {
             throw NutriFitError.limitReached(
-                reason: "NutriFit supports up to \(ProfileRules.maximumProfiles) profiles."
+                reason: maximumProfiles == 1
+                    ? "This iPhone already has a profile. Each person uses NutriFit on their own iPhone."
+                    : "NutriFit supports up to \(maximumProfiles) profiles."
             )
         }
         let validName = try ProfileRules.validatedName(name, existingNames: existing.map(\.name))

@@ -68,10 +68,7 @@ struct RecipeDetailView: View {
                     Text(recipe.summary)
                         .foregroundStyle(.secondary)
                 }
-                LabeledContent("Category", value: recipe.category.displayName)
-                if let mealType = recipe.mealType {
-                    LabeledContent("Meal Type", value: mealType.displayName)
-                }
+                LabeledContent("Meals", value: recipe.meals.isEmpty ? "Not set" : MealTags.displayText(recipe.meals))
                 LabeledContent("Servings", value: "\(recipe.servings)")
                 if let method = recipe.prepMethod {
                     LabeledContent("Method", value: method.displayName)
@@ -144,6 +141,14 @@ struct RecipeDetailView: View {
         }
     }
 
+    /// The meal for "Add to Diary": the one for this time of day if the recipe
+    /// suits it, otherwise the recipe's first meal tag.
+    private func defaultMeal(for recipe: Recipe) -> MealType {
+        let now = MealType.suggested(at: AppClock.now())
+        if recipe.meals.isEmpty || recipe.meals.contains(now) { return now }
+        return MealTags.sorted(recipe.meals).first ?? now
+    }
+
     /// Logs servings of this recipe for the active profile, today by default.
     @ViewBuilder
     private func addToDiarySheet(_ recipe: Recipe) -> some View {
@@ -156,7 +161,7 @@ struct RecipeDetailView: View {
                     ),
                     profileID: profileID,
                     day: DayKey.today(),
-                    mealType: recipe.mealType ?? MealType.suggested(at: Date())
+                    mealType: defaultMeal(for: recipe)
                 ) {
                     isAddingToDiary = false
                 }

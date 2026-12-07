@@ -8,7 +8,8 @@ final class GoalsUITests: XCTestCase {
 
     @MainActor
     func testTargetsProgressAndSuggestions() {
-        let app = XCUIApplication.launchWithProfile()
+        // At 20:00, with breakfast and lunch logged, the next meal is dinner.
+        let app = XCUIApplication.launchWithProfile(environment: ["NUTRIFIT_NOW_HOUR": "20"])
 
         // Daily targets: 2000 kcal, 120 g protein.
         app.tabBars.firstMatch.buttons["Profile"].tap()
@@ -44,10 +45,11 @@ final class GoalsUITests: XCTestCase {
             app.buttons["addCustomMealButton"].tap()
         }
 
-        // Home shows progress and suggests the recipe for dinner (600 kcal left for it).
+        // Home shows progress, proposes dinner and suggests the recipe (600 kcal left for it).
         app.tabBars.firstMatch.buttons["Home"].tap()
         XCTAssertEqual(app.staticTexts["dayTotalKcal"].label, "1,200")
         XCTAssertTrue(app.element(containing: "800 kcal left of 2,000 kcal").exists)
+        XCTAssertTrue(app.buttons["addNextMealButton"].label.contains("Add Dinner"))
         let idea = app.buttons["suggestion-dinner"].firstMatch
         app.scrollUntilVisible(idea)
         XCTAssertTrue(idea.label.contains("Chicken and Rice"))

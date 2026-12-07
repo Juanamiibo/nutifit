@@ -45,7 +45,7 @@ private struct RecipeComparisonRows: View {
 
     var body: some View {
         Text(recipe.title).font(.headline)
-        LabeledContent("Category", value: recipe.category.displayName)
+        LabeledContent("Meals", value: recipe.meals.isEmpty ? "–" : MealTags.displayText(recipe.meals))
         LabeledContent("Servings", value: "\(recipe.servings)")
         LabeledContent("Calories per Serving", value: recipe.nutritionPerServing.map { NutritionFormat.kcal($0.energyKcal) } ?? "–")
         if !recipe.ingredientNames.isEmpty {

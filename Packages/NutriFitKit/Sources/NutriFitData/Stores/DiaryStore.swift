@@ -61,6 +61,18 @@ public struct DiaryStore {
         )
     }
 
+    /// Week or month ending on `last`, with gaps for days without entries.
+    public func period(_ period: HistoryPeriod, endingOn last: DayKey) throws -> PeriodSummary {
+        let days = period.days(endingOn: last)
+        let entries = try entries(from: days[0], through: last)
+        var lines: [DayKey: [DiaryLine]] = [:]
+        for entry in entries {
+            guard let day = entry.day else { continue }
+            lines[day, default: []].append(entry.line)
+        }
+        return PeriodSummary(days: days, lines: lines)
+    }
+
     /// Totals of one day for this profile.
     public func summary(on day: DayKey) throws -> DaySummary {
         DaySummary(lines: try entries(on: day).map(\.line))

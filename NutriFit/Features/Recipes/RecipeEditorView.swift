@@ -50,18 +50,12 @@ struct RecipeEditorView: View {
                         .lineLimit(2...5)
                 }
 
-                Section("Details") {
-                    Picker("Category", selection: $form.category) {
-                        ForEach(RecipeCategory.allCases) { category in
-                            Text(category.displayName).tag(category)
-                        }
+                Section {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("Meals")
+                        MealTagPicker(selection: $form.meals)
                     }
-                    Picker("Meal Type", selection: $form.mealType) {
-                        Text("None").tag(MealType?.none)
-                        ForEach(MealType.allCases) { type in
-                            Text(type.displayName).tag(MealType?.some(type))
-                        }
-                    }
+                    .padding(.vertical, 2)
                     Picker("Method", selection: $form.prepMethod) {
                         Text("None").tag(PrepMethod?.none)
                         ForEach(PrepMethod.allCases) { method in
@@ -70,6 +64,10 @@ struct RecipeEditorView: View {
                     }
                     Stepper("Servings: \(form.servings)", value: $form.servings, in: RecipeDraft.servingsRange)
                     InputRow(title: "Preparation Time", unit: "min", text: $form.prepMinutes, keyboard: .numberPad)
+                } header: {
+                    Text("Details")
+                } footer: {
+                    Text("Choose every meal this recipe suits; it is used to search, filter and suggest.")
                 }
 
                 Section {

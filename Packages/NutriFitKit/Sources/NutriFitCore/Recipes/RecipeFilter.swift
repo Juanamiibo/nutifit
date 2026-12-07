@@ -6,8 +6,8 @@ public struct RecipeFacts: Hashable, Sendable, Identifiable {
     public var title: String
     public var summary: String
     public var ingredientNames: [String]
-    public var category: RecipeCategory
-    public var mealType: MealType?
+    /// Meals this recipe is eaten at (tags, any number).
+    public var meals: Set<MealType>
     public var isFavorite: Bool
     public var servings: Int
     public var prepMinutes: Int?
@@ -19,8 +19,7 @@ public struct RecipeFacts: Hashable, Sendable, Identifiable {
         title: String,
         summary: String = "",
         ingredientNames: [String] = [],
-        category: RecipeCategory = .meals,
-        mealType: MealType? = nil,
+        meals: Set<MealType> = [],
         isFavorite: Bool = false,
         servings: Int = 1,
         prepMinutes: Int? = nil,
@@ -31,8 +30,7 @@ public struct RecipeFacts: Hashable, Sendable, Identifiable {
         self.title = title
         self.summary = summary
         self.ingredientNames = ingredientNames
-        self.category = category
-        self.mealType = mealType
+        self.meals = meals
         self.isFavorite = isFavorite
         self.servings = servings
         self.prepMinutes = prepMinutes
@@ -46,8 +44,7 @@ public struct RecipeFacts: Hashable, Sendable, Identifiable {
             title: draft.title,
             summary: draft.summary,
             ingredientNames: draft.ingredients.map(\.name),
-            category: draft.category,
-            mealType: draft.mealType,
+            meals: draft.meals,
             isFavorite: draft.isFavorite,
             servings: draft.servings,
             prepMinutes: draft.prepMinutes,
@@ -70,7 +67,6 @@ public struct RecipeFacts: Hashable, Sendable, Identifiable {
 public struct RecipeFilter: Hashable, Sendable {
     public var searchText: String = ""
     public var scope: RecipeScope = .all
-    public var mealType: MealType?
     public var prepMethod: PrepMethod?
     public var maxCaloriesPerServing: Double?
     public var minProteinPerServing: Double?
@@ -83,7 +79,6 @@ public struct RecipeFilter: Hashable, Sendable {
     /// Number of active filters (search and scope are not counted).
     public var activeFilterCount: Int {
         [
-            mealType != nil,
             prepMethod != nil,
             maxCaloriesPerServing != nil,
             minProteinPerServing != nil,
@@ -95,7 +90,6 @@ public struct RecipeFilter: Hashable, Sendable {
 
     /// Removes the filters, keeping search text and scope.
     public mutating func clearFilters() {
-        mealType = nil
         prepMethod = nil
         maxCaloriesPerServing = nil
         minProteinPerServing = nil
@@ -108,12 +102,9 @@ public struct RecipeFilter: Hashable, Sendable {
         switch scope {
         case .all: break
         case .favorites: guard recipe.isFavorite else { return false }
-        case .category(let category): guard recipe.category == category else { return false }
+        case .meal(let meal): guard recipe.meals.contains(meal) else { return false }
         }
 
-        if let mealType, recipe.mealType != mealType {
-            return false
-        }
         if let prepMethod, recipe.prepMethod != prepMethod {
             return false
         }
