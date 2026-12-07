@@ -1,6 +1,6 @@
 # NutriFit: progreso del desarrollo
 
-Última actualización: 2026-12-01
+Última actualización: 2026-12-07
 
 Estados: ✅ completada (todos sus criterios verificados) · 🟡 implementada, verificación pendiente · ⏳ no iniciada
 
@@ -12,9 +12,9 @@ Estados: ✅ completada (todos sus criterios verificados) · 🟡 implementada, 
 | 4 | Diario alimentario | ✅ Completada, versión básica (CI run 46934186076) |
 | 5 | Perfiles independientes (un perfil por iPhone) | ✅ Completada, versión básica (CI run 47816271622) |
 | 6 | Historial y visualización | ✅ Completada, versión básica (CI run 47816271622) |
-| 7 | Importación de recetas | ⏳ |
-| 8 | Agua y notificaciones | ⏳ |
-| 9 | Biblioteca compartida (carpeta de iCloud Drive) y copias de seguridad | ⏳ |
+| 7 | Importación de recetas (texto pegado) | ✅ Completada, versión básica (CI run 47820548578) |
+| 8 | Agua y notificaciones | ✅ Completada, versión básica (CI run 47820548578) |
+| 9 | Biblioteca compartida (carpeta de iCloud Drive) y copias de seguridad | ✅ Completada, versión básica (CI run 47820548578); falta probarla con dos iPhone reales |
 | 10 | Finalización y optimización | ⏳ |
 
 ---
@@ -248,7 +248,7 @@ Incidencias: GitHub no tuvo Macs Apple Silicon disponibles varias horas; se prob
 - **Borrados**: se comparten con una marca de borrado; si el otro iPhone había editado la receta, la edición gana y se conserva.
 - **Copia de seguridad**: Profile → Back Up Now guarda un archivo con perfil, objetivos, diario, agua y recetas donde elijas (p. ej. una carpeta privada de iCloud Drive). **Restore** pide confirmación, reemplaza los datos privados y añade solo las recetas que falten (nunca sobrescribe).
 
-### Pruebas (Fases 7–9)
+### Pruebas (Fases 7–9, CI run 47820548578: 222 pruebas del paquete y 12 de interfaz, todas ✅)
 
 | Conjunto | Nuevas |
 |---|---|
@@ -299,7 +299,7 @@ Incidencias: GitHub no tuvo Macs Apple Silicon disponibles varias horas; se prob
 
 ## Errores conocidos
 
-- Ninguno detectado en el código verificado. La capa SwiftData y la interfaz no se han compilado aún (ver Pruebas).
+- Ninguno detectado en el código verificado (CI run 47820548578). No probado aún en un iPhone físico.
 
 ## Funcionalidades pendientes
 
