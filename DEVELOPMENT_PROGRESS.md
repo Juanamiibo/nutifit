@@ -10,8 +10,8 @@ Estados: ✅ completada (todos sus criterios verificados) · 🟡 implementada, 
 | 2 | Biblioteca de recetas | ✅ Completada, versión básica (CI run 46751399989) |
 | 3 | Motor nutricional | ✅ Completada, versión básica (CI run 46933386517) |
 | 4 | Diario alimentario | ✅ Completada, versión básica (CI run 46934186076) |
-| 5 | Perfiles independientes | ⏳ |
-| 6 | Historial y visualización | ⏳ |
+| 5 | Perfiles independientes (un perfil por iPhone) | ✅ Completada, versión básica (CI run 47816271622) |
+| 6 | Historial y visualización | ✅ Completada, versión básica (CI run 47816271622) |
 | 7 | Importación de recetas | ⏳ |
 | 8 | Agua y notificaciones | ⏳ |
 | 9 | Biblioteca compartida (carpeta de iCloud Drive) y copias de seguridad | ⏳ |
@@ -179,6 +179,49 @@ Correcciones durante la fase (todas en pruebas, no en la app): un contenedor Swi
 
 ---
 
+## Fase 5: Perfiles independientes (y revisión de la Fase 2 según tus comentarios)
+
+**Criterio de finalización:** cambiar de perfil nunca mezcla ni muestra información privada del otro usuario.
+
+### Decisiones del usuario aplicadas
+
+- **Un perfil por iPhone** (cada persona usa NutriFit en su propio iPhone). La capa de datos sigue separando los datos por perfil y las pruebas de separación crean dos perfiles a propósito.
+- **Thermomix es un método de preparación** (Thermomix, Air Fryer, Oven, Stovetop, Microwave, Grill, Slow Cooker, No Cooking), filtrable.
+- **Etiquetas de comida múltiples** (Breakfast, Lunch, Snack, Dinner) en lugar de «categoría» y «tipo de comida»: una receta puede servir para varias comidas; se usan para buscar, filtrar y sugerir. Las recetas antiguas se migran solas al abrir la app.
+- **Añadir a una comida**: Recipes (por defecto) y Custom; sin buscador de alimentos sueltos (el catálogo sigue para los ingredientes).
+
+### Implementado
+
+- Objetivo (Muscle Gain / Maintenance / Weight Loss) y objetivos diarios de calorías y macros **introducidos por el usuario**, editables en cualquier momento. Nada se calcula ni se recomienda. El tipo de objetivo es **solo descriptivo** (no cambia ningún cálculo).
+- Alimentos que no te gustan como **lista** (uno por fila; también se puede escribir separado por comas). Las recetas que los contienen **se ocultan** en la biblioteca, con un botón para mostrarlas («Contains lentejas · a food you don't like»), y **nunca se sugieren**. Las preferencias son una nota y no filtran.
+- Home: anillo de calorías y barras de macros frente al objetivo; **próxima comida según la hora** (y las horas de comida del perfil), con botón «Add Dinner» y hasta 3 recetas que encajan con lo que queda del objetivo («Good fit» / «Close fit»), excluyendo alimentos que no te gustan.
+
+## Fase 6: Historial y visualización
+
+**Criterio de finalización:** los gráficos y estadísticas reflejan correctamente los registros almacenados.
+
+- Diary con **Day / Week / Month**.
+- Gráfico de barras por día (Swift Charts) de calorías, proteínas, carbohidratos o grasas, con la **línea de tu objetivo**. Barras naranjas si el día incluye recetas con datos parciales.
+- Días sin registros: **huecos, no ceros**. Medias **solo de días registrados**; días dentro de ±10 % del objetivo.
+- **Tocar una barra** muestra los datos de ese día (en lugar de las medias), con «Open This Day».
+- Lista de días para abrir cualquiera; navegación a semanas y meses anteriores.
+
+### Pruebas (CI run 47816271622)
+
+| Conjunto | Total | Resultado |
+|---|---|---|
+| `NutriFitCoreTests` + `NutriFitDataTests` | 182 (nuevas: objetivos y validación, preferencias y coincidencias, sugerencias y reparto del objetivo, horario de comidas y próxima comida, etiquetas y migración, filtro por método, historial semana/mes con huecos y medias, objetivos independientes por perfil, un solo perfil por iPhone) | ✅ |
+| `NutriFitUITests` | 9 (nuevas: objetivos → progreso → próxima comida a las 20:00 → sugerencia registrada; semana con media de días registrados y abrir un día; perfil único renombrable) | ✅ |
+
+Incidencias: GitHub no tuvo Macs Apple Silicon disponibles varias horas; se probó en Intel (lento) y se volvió a Apple Silicon. Correcciones en pruebas: tiempos de espera y hora fija para la prueba de la próxima comida.
+
+### Limitaciones
+
+- Tocar una barra no se prueba automáticamente (gesto sobre el gráfico); probado en lógica y vista previa.
+- No probado en un iPhone físico.
+
+---
+
 ## Decisiones técnicas importantes
 
 | Fecha | Decisión | Motivo |
@@ -206,6 +249,8 @@ Correcciones durante la fase (todas en pruebas, no en la app): un contenedor Swi
 |---|---|
 | 2026-12-01 | **Sin cuenta de Apple Developer de pago.** La biblioteca compartida será una carpeta compartida de iCloud Drive y la instalación se hará con AltStore/SideStore (firma de 7 días renovable). Ver [docs/ARCHITECTURE.md §5](docs/ARCHITECTURE.md#5-biblioteca-compartida-e-icloud-diseño-para-la-fase-9). |
 | 2026-12-01 | **GitHub**: mismo repositorio (`Juanamiibo/nutifit`). La rama del intento anterior pasa a llamarse `intento-1-fallido`; este desarrollo va en la rama `intento-2`. |
+| 2026-12-02 | Thermomix como método de preparación; añadir a comidas solo con Recipes y Custom. |
+| 2026-12-07 | Un perfil por iPhone; etiquetas de comida múltiples; ocultar recetas con alimentos que no gustan; próxima comida según la hora. |
 
 ## Errores conocidos
 
@@ -213,4 +258,4 @@ Correcciones durante la fase (todas en pruebas, no en la app): un contenedor Swi
 
 ## Funcionalidades pendientes
 
-Todo lo correspondiente a las fases 5 a 10, y las limitaciones de la Fase 2 indicadas arriba.
+Todo lo correspondiente a las fases 7 a 10, y las limitaciones de la Fase 2 indicadas arriba.
