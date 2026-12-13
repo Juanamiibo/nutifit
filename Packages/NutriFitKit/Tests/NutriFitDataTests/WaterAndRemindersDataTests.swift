@@ -37,6 +37,29 @@ struct WaterAndRemindersDataTests {
         #expect(try water.total(on: day) == 330)
     }
 
+    /// The − 100 ml and − 50 ml buttons.
+    @Test func waterCanBeTakenOffInSteps() throws {
+        let stack = try TestStack()
+        let profiles = ProfileStore(context: stack.context, maximumProfiles: 2)
+        let juan = try profiles.create(name: "Juan")
+        let jorge = try profiles.create(name: "Jorge")
+        let water = WaterStore(context: stack.context, profileID: juan.id)
+        let other = WaterStore(context: stack.context, profileID: jorge.id)
+        try other.add(milliliters: 500, on: day)
+        try water.add(milliliters: 250, on: day, at: Date(timeIntervalSince1970: 1_000))
+        try water.add(milliliters: 100, on: day, at: Date(timeIntervalSince1970: 2_000))
+
+        #expect(try water.remove(milliliters: 100, on: day) == 100)
+        #expect(try water.entries(on: day).map(\.milliliters) == [250], "The latest record goes first")
+        #expect(try water.remove(milliliters: 50, on: day) == 50)
+        #expect(try water.entries(on: day).map(\.milliliters) == [200], "A record can be reduced")
+        #expect(try water.remove(milliliters: 500, on: day) == 200, "Never below zero")
+        #expect(try water.total(on: day) == 0)
+        #expect(try water.remove(milliliters: 100, on: day) == 0)
+        #expect(try other.total(on: day) == 500, "Other profiles are not touched")
+        #expect(throws: NutriFitError.self) { try water.remove(milliliters: -100, on: day) }
+    }
+
     @Test func reminderSettingsAndMealTimesArePerProfile() throws {
         let stack = try TestStack()
         let profiles = ProfileStore(context: stack.context, maximumProfiles: 2)

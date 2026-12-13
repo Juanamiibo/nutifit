@@ -3,9 +3,9 @@ import SwiftData
 import NutriFitCore
 import NutriFitData
 
-/// Today at a glance: progress towards the profile's targets, the next meal to
-/// log (by time of day) with a quick add button and recipe ideas, and the four
-/// meals of the day.
+/// Today at a glance: progress towards the profile's targets and the next meal to
+/// log (by time of day) with its add button and recipe ideas. The meals of the day
+/// are in the Diary tab.
 struct HomeView: View {
     let profile: Profile
     @State private var addingTo: MealType?
@@ -27,16 +27,6 @@ struct HomeView: View {
                 onSuggestion: { suggested = $0 }
             )
             .navigationTitle("Hi, \(profile.name)")
-            .toolbar {
-                ToolbarItem(placement: .primaryAction) {
-                    Button {
-                        addingTo = MealType.suggested(at: AppClock.now())
-                    } label: {
-                        Label("Add Food", systemImage: "plus")
-                    }
-                    .accessibilityIdentifier("homeAddButton")
-                }
-            }
             .sheet(item: $addingTo) { meal in
                 AddEntryView(profileID: profile.id, day: DayKey.today(), mealType: meal)
             }
@@ -86,37 +76,19 @@ private struct TodayOverview: View {
             if profile.waterTrackingEnabled {
                 WaterSection(profileID: profile.id, day: DayKey.today(), goalMl: profile.waterGoalMl)
             }
-            Section("Today's Meals") {
-                ForEach(MealType.allCases) { meal in
-                    mealRow(meal, entries: entries.filter { $0.mealType == meal }, summary: summary)
-                }
-            }
         }
     }
 
-    private func mealRow(_ meal: MealType, entries: [DiaryEntry], summary: DaySummary) -> some View {
-        HStack {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(meal.displayName).font(.headline)
-                Text(entries.isEmpty ? "Nothing logged" : entries.map(\.name).joined(separator: ", "))
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
+    /// Logging in any other meal (the meals of the day are in the Diary tab).
+    private func otherMealMenu(except meal: MealType?) -> some View {
+        Menu {
+            ForEach(MealType.allCases.filter { $0 != meal }) { other in
+                Button(other.displayName) { onAdd(other) }
             }
-            Spacer()
-            if !entries.isEmpty {
-                Text(NutritionFormat.kcal(summary.total(for: meal).energyKcal))
-                    .monospacedDigit()
-            }
-            Button {
-                onAdd(meal)
-            } label: {
-                Image(systemName: "plus.circle.fill")
-                    .font(.title2)
-            }
-            .buttonStyle(.borderless)
-            .accessibilityLabel("Add to \(meal.displayName)")
+        } label: {
+            Label(meal == nil ? "Add Food" : "Add to Another Meal", systemImage: meal == nil ? "plus.circle.fill" : "plus.circle")
         }
+        .accessibilityIdentifier("addOtherMealMenu")
     }
 
     /// The next meal not logged yet: a quick add button and, with targets, recipe ideas.
@@ -131,6 +103,7 @@ private struct TodayOverview: View {
                         .font(.headline)
                 }
                 .accessibilityIdentifier("addNextMealButton")
+                otherMealMenu(except: proposal.meal)
                 if proposal.budget == nil {
                     Text("Set your daily targets in Profile to get recipe ideas for this meal.")
                         .font(.subheadline)
@@ -159,6 +132,7 @@ private struct TodayOverview: View {
             Section {
                 Label("All meals are logged for today.", systemImage: "checkmark.circle")
                     .foregroundStyle(.secondary)
+                otherMealMenu(except: nil)
             }
         }
     }

@@ -47,29 +47,64 @@ struct WaterSection: View {
                 }
             }
             .padding(.vertical, 4)
-            ForEach(entries) { entry in
-                HStack {
-                    Text("\(Int(entry.milliliters)) ml")
-                    Text(entry.loggedAt.formatted(date: .omitted, time: .shortened))
-                        .foregroundStyle(.secondary)
-                    Spacer()
-                    Button {
-                        remove(entry)
-                    } label: {
-                        Image(systemName: "minus.circle.fill")
-                            .foregroundStyle(.red)
+            stepRow(100)
+            stepRow(50)
+            if !entries.isEmpty {
+                DisclosureGroup("Records (\(entries.count))") {
+                    ForEach(entries) { entry in
+                        HStack {
+                            Text("\(Int(entry.milliliters)) ml")
+                            Text(entry.loggedAt.formatted(date: .omitted, time: .shortened))
+                                .foregroundStyle(.secondary)
+                            Spacer()
+                            Button {
+                                remove(entry)
+                            } label: {
+                                Image(systemName: "minus.circle.fill")
+                                    .foregroundStyle(.red)
+                            }
+                            .buttonStyle(.borderless)
+                            .accessibilityLabel("Remove \(Int(entry.milliliters)) ml")
+                            .accessibilityIdentifier("removeWater")
+                        }
                     }
-                    .buttonStyle(.borderless)
-                    .accessibilityLabel("Remove \(Int(entry.milliliters)) ml")
-                    .accessibilityIdentifier("removeWater")
                 }
+                .accessibilityIdentifier("waterRecords")
             }
         } header: {
             Text("Water")
         } footer: {
-            Text("Logged too much? Remove that record. Water does not count towards calories.")
+            Text("Logged too much? Use − to take it off. Water does not count towards calories.")
         }
         .errorAlert($error)
+    }
+
+    /// "100 ml   −  +": adds or takes off that amount each tap.
+    private func stepRow(_ amount: Int) -> some View {
+        HStack {
+            Text("\(amount) ml")
+            Spacer()
+            Button {
+                takeOff(Double(amount))
+            } label: {
+                Image(systemName: "minus.circle")
+                    .font(.title2)
+            }
+            .buttonStyle(.borderless)
+            .disabled(total <= 0)
+            .accessibilityLabel("Remove \(amount) ml")
+            .accessibilityIdentifier("water-minus-\(amount)")
+            Button {
+                add(Double(amount))
+            } label: {
+                Image(systemName: "plus.circle.fill")
+                    .font(.title2)
+            }
+            .buttonStyle(.borderless)
+            .padding(.leading, 12)
+            .accessibilityLabel("Add \(amount) ml")
+            .accessibilityIdentifier("water-plus-\(amount)")
+        }
     }
 
     private func add(_ milliliters: Double) {
@@ -77,6 +112,14 @@ struct WaterSection: View {
             try WaterStore(context: context, profileID: profileID).add(milliliters: milliliters, on: day)
         } catch {
             self.error = NutriFitError(error, operation: "save the water")
+        }
+    }
+
+    private func takeOff(_ milliliters: Double) {
+        do {
+            try WaterStore(context: context, profileID: profileID).remove(milliliters: milliliters, on: day)
+        } catch {
+            self.error = NutriFitError(error, operation: "remove the water")
         }
     }
 

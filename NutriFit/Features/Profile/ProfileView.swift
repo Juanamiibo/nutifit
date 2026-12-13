@@ -77,8 +77,7 @@ struct ProfileView: View {
                     .accessibilityIdentifier("remindersLink")
                 }
 
-                SharedLibrarySection()
-                BackupSection(profile: activeProfile)
+                SharingAndBackupSections(profile: activeProfile)
 
                 // Only for iPhones that kept two profiles from an earlier version.
                 if profiles.count > 1 {

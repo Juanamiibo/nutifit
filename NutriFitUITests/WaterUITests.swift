@@ -27,11 +27,20 @@ final class WaterUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["waterTotal"].waitForExistence(timeout: 5))
         XCTAssertEqual(app.staticTexts["waterTotal"].label, "1,000 ml")
 
-        // One was a mistake: remove it.
-        let remove = app.buttons["removeWater"].firstMatch
-        app.scrollUntilVisible(remove)
-        remove.tap()
+        // Adjust in steps: −100 ml, −100 ml, +50 ml = 850 ml.
+        let minus100 = app.buttons["water-minus-100"]
+        app.scrollUntilVisible(minus100)
+        minus100.tap()
+        minus100.tap()
+        app.buttons["water-plus-50"].tap()
         app.scrollUpUntilVisible(app.staticTexts["waterTotal"])
-        XCTAssertEqual(app.staticTexts["waterTotal"].label, "500 ml")
+        XCTAssertEqual(app.staticTexts["waterTotal"].label, "850 ml")
+
+        // +100 ml, then −50 ml: 900 ml.
+        app.scrollUntilVisible(app.buttons["water-plus-100"])
+        app.buttons["water-plus-100"].tap()
+        app.buttons["water-minus-50"].tap()
+        app.scrollUpUntilVisible(app.staticTexts["waterTotal"])
+        XCTAssertEqual(app.staticTexts["waterTotal"].label, "900 ml")
     }
 }

@@ -1,6 +1,6 @@
 # NutriFit: progreso del desarrollo
 
-Última actualización: 2026-12-07
+Última actualización: 2026-12-13
 
 Estados: ✅ completada (todos sus criterios verificados) · 🟡 implementada, verificación pendiente · ⏳ no iniciada
 
@@ -12,7 +12,7 @@ Estados: ✅ completada (todos sus criterios verificados) · 🟡 implementada, 
 | 4 | Diario alimentario | ✅ Completada, versión básica (CI run 46934186076) |
 | 5 | Perfiles independientes (un perfil por iPhone) | ✅ Completada, versión básica (CI run 47816271622) |
 | 6 | Historial y visualización | ✅ Completada, versión básica (CI run 47816271622) |
-| 7 | Importación de recetas (texto pegado) | ✅ Completada, versión básica (CI run 47820548578) |
+| 7 | Importación de recetas (texto pegado o .txt; carpeta del generador de recetas) | ✅ Texto pegado (CI run 47820548578) · 🟡 Archivos .txt y carpeta del generador: implementados y probados en Windows, falta CI |
 | 8 | Agua y notificaciones | ✅ Completada, versión básica (CI run 47820548578) |
 | 9 | Biblioteca compartida (carpeta de iCloud Drive) y copias de seguridad | ✅ Completada, versión básica (CI run 47820548578); falta probarla con dos iPhone reales |
 | 10 | Finalización y optimización | ⏳ |
@@ -227,7 +227,28 @@ Incidencias: GitHub no tuvo Macs Apple Silicon disponibles varias horas; se prob
 - **Primer mecanismo (decisión del usuario): texto pegado.** Recipes → icono de importar → pegar el texto (o «Paste from Clipboard») → «Review» abre el editor con los campos rellenos. No se guarda nada hasta pulsar «Save».
 - Reconoce encabezados en español e inglés (Ingredientes/Ingredients, Preparación/Instructions…), raciones, minutos u horas, kcal/proteína/carbohidratos/grasa, la URL como origen y pasos numerados (que no se confunden con ingredientes).
 - Indica lo que falta o hay que comprobar: «Nutrition», «Nutrition (only partly found)», «Check that the nutrition values are per serving», «Title», «Ingredients», «Instructions», «Servings». **Nunca inventa valores.**
-- Pendiente, uno a uno: webs de recetas, archivos (TXT, PDF, DOCX) y creadores guardados.
+- Pendiente, uno a uno: webs de recetas y creadores guardados.
+
+### Segundo mecanismo: generador de recetas en el ordenador (2026-12-08)
+
+Sustituye al plan anterior de importar archivos TXT, PDF o DOCX. Decisión del usuario: crear a mano una base de unas 150 recetas en el ordenador, copiando cada receta de Cookidoo, webs o redes sociales, sin búsquedas automáticas, scraping, APIs ni IA.
+
+- **Generador de recetas** (`tools/recipe-builder/`, Python + Tkinter, solo biblioteca estándar). Flujo (corrección del usuario, 2026-12-08: rellenar campo a campo era ineficiente para 150 recetas): **pegar el texto crudo → el programa lo estructura → revisar y confirmar → JSON**. Reconoce título, descripción, ingredientes, pasos, raciones, tiempos de preparación, cocción y total, nutrición (kcal y no kJ, por ración, de la receta o por 100 g, que no se usa), Thermomix, URL y plataforma, hashtags; señala lo que falta. El formulario queda para corregir. Imagen copiada a `images/` con el nombre de la receta (o placeholder), IDs automáticos que no se reutilizan, duplicados por nombre o URL, editar, eliminar con confirmación e `index.json`. El texto pegado se guarda en el JSON (`sourceText`). Ver [tools/recipe-builder/README.md](tools/recipe-builder/README.md) y el formato en [FORMAT.md](tools/recipe-builder/FORMAT.md).
+- Hay una **segunda copia para uso diario** fuera del repositorio (`Documents/NutriFit/NutriFit Recipe Builder/`), donde se crea la base de recetas.
+- **En la app se mantiene el texto pegado** y se añade **abrir un archivo .txt** (UTF-8, UTF-16 o Windows-1252), que se revisa en el editor igual que el texto pegado. El importador de texto de la app ahora también entiende las páginas de Cookidoo (etiqueta y valor en líneas distintas, kJ/kcal, sección de información nutricional, «Dificultad»).
+- **En la app**: Recipes → importar → **Choose Recipe Builder Folder** → elegir la carpeta `NutriFit Recipes` (copiada a iCloud Drive) → lista de revisión → **Import**. Nuevas marcadas; posibles duplicados sin marcar; ya importadas (mismo ID) y archivos ilegibles no seleccionables. Nada se guarda sin pulsar Import.
+- El `uuid` del archivo es el ID de la receta en la app: reimportar la carpeta solo añade las que falten, y una receta llegada por la carpeta compartida desde el otro iPhone aparece como ya importada.
+- Lo que la app no tiene como campo (otras etiquetas, plataforma, tiempos por separado, nutrición incompleta) va a las **notas**. La nutrición solo se usa si están los cuatro valores. Las fotos se reducen a JPEG de 1600 px.
+- El analizador de ingredientes de Python es una copia del de la app (mismas unidades y reglas), con los mismos casos de prueba.
+
+| Pruebas | Dónde | Resultado |
+|---|---|---|
+| Generador: estructurar texto (Cookidoo, Instagram, web en inglés, pie de foto, casos difíciles), lógica y 3 de la ventana real | Windows, Python 3.13 | ✅ 43/43 (incluye tres textos reales pegados por el usuario) |
+| `RecipeFileImporterTests` (archivos del programa de Python, tiempo total) y `RecipeTextImporterTests` (página de Cookidoo, .txt en tres codificaciones) | Windows (Swift 6.4.3) | ✅ 181/181 en `NutriFitCoreTests` |
+| `RecipeFolderImportTests`: leer carpeta con imágenes, subcarpeta `recipes`, importar con todos los campos, no duplicar al reimportar, duplicado por título, persistencia | CI, macOS | ⏳ pendiente de ejecutar |
+| Compilación de la app (pantallas nuevas) | CI | ⏳ pendiente |
+
+Limitaciones: la elección de carpeta o de archivo .txt es un diálogo del sistema y no tiene prueba de interfaz automática (se prueba en la capa de datos y en la lógica). Editar en el ordenador una receta ya importada no actualiza la de la app. El estructurado se ha probado con textos de ejemplo con la forma de Cookidoo, Instagram y webs; con textos reales puede necesitar ajustes. El generador de escritorio entiende más casos que el importador de texto de la app (tiempos por separado, hashtags, Thermomix, plataforma).
 
 ## Fase 8: Agua y notificaciones
 
@@ -263,6 +284,30 @@ Incidencias: GitHub no tuvo Macs Apple Silicon disponibles varias horas; se prob
 
 ---
 
+## Correcciones y cambios tras usar la Fase 9 (2026-12-13, pendiente de CI)
+
+Peticiones del usuario tras probar `NutriFit-fase9.ipa`:
+
+- **La carpeta compartida no funcionaba.** Causas encontradas en el código:
+  1. En Profile había **dos selectores de archivos** (carpeta compartida y restaurar copia) en la misma pantalla; SwiftUI solo presenta uno, así que «Choose Shared Folder…» no abría nada. Ahora hay un único selector para las dos cosas (`SharingAndBackupSections`).
+  2. Las recetas creadas o editadas solo se subían al abrir la app o con «Sync Now». Ahora se **envían solas** unos segundos después de crear, editar, marcar favorita, borrar o importar (`RootView` observa las recetas pendientes).
+  3. Los archivos que iCloud Drive aún no había descargado (`.recipe-….json.icloud`) se ignoraban, y leerlos podía bloquear la app. Ahora se pide su descarga y se leen en la siguiente sincronización; mientras tanto, esa receta no se sobrescribe.
+  4. El error mostraba solo «Could not sync…»; ahora muestra la causa (y si se ha perdido el permiso de la carpeta) y cuántos archivos de recetas hay en la carpeta.
+- **Agua**: filas «100 ml» y «50 ml» con − y + (quitan de los últimos registros, nunca por debajo de 0). Los registros del día quedan en un desplegable.
+- **Home**: sin el botón «+» de arriba a la derecha; para añadir, «Add <comida>» de la sugerencia y el menú «Add to Another Meal» (o «Add Food» si ya están todas). «Today's Meals» sale de Home: las comidas del día están en Diary.
+- La importación de la carpeta del generador lee los archivos en segundo plano (con iCloud pueden tardar en descargarse).
+- Las 16 recetas de un PDF del usuario se transcribieron a la biblioteca del generador (`NutriFit Recipes`, recetas 0003–0018).
+
+| Pruebas | Dónde | Resultado |
+|---|---|---|
+| `NutriFitCoreTests` | Windows | ✅ 181/181 |
+| `SharedLibrarySyncTests` (nuevas: archivo pendiente de descarga no se sobrescribe; recuento de archivos), `WaterAndRemindersDataTests` (nueva: quitar agua en pasos), `RecipeFolderImportTests` | CI, macOS | ⏳ |
+| `WaterUITests` (−100, +50, +100, −50) y compilación de la app | CI, simulador | ⏳ |
+
+Limitación: el selector de carpetas es un diálogo del sistema y no se prueba automáticamente; la corrección se basa en el comportamiento conocido de SwiftUI. Hay que comprobarlo en el iPhone.
+
+---
+
 ## Decisiones técnicas importantes
 
 | Fecha | Decisión | Motivo |
@@ -286,6 +331,7 @@ Incidencias: GitHub no tuvo Macs Apple Silicon disponibles varias horas; se prob
 | 2026-12-07 | Sincronización por archivos JSON con vectores de versión | Funciona con una carpeta compartida de iCloud Drive sin cuenta de pago; detecta conflictos reales en lugar de perder cambios. |
 | 2026-12-07 | Marcas de borrado (`DeletedRecipe`) y «la edición gana al borrado» | Un borrado se propaga, pero nunca destruye trabajo hecho en el otro iPhone. |
 | 2026-12-07 | Copia de seguridad como un único archivo JSON elegido por el usuario | Sin servidores; restaurable en un iPhone nuevo; nunca sobrescribe recetas existentes. |
+| 2026-12-08 | Recetas del generador: un JSON por receta con `uuid` estable, que pasa a ser el ID en la app | Reimportar no duplica y encaja con la sincronización entre iPhones (mismo ID). Sin cambios en el esquema de la base de datos. |
 
 ## Decisiones del usuario
 
@@ -296,6 +342,7 @@ Incidencias: GitHub no tuvo Macs Apple Silicon disponibles varias horas; se prob
 | 2026-12-02 | Thermomix como método de preparación; añadir a comidas solo con Recipes y Custom. |
 | 2026-12-07 | Un perfil por iPhone; etiquetas de comida múltiples; ocultar recetas con alimentos que no gustan; próxima comida según la hora. |
 | 2026-12-07 | Importación: empezar solo con texto pegado y añadir los demás mecanismos uno a uno. |
+| 2026-12-08 | Base de ~150 recetas creada con un generador en Python (Tkinter, sin dependencias) en dos carpetas: una en el proyecto (`tools/recipe-builder`) y otra de uso diario. Flujo: pegar texto crudo → estructurar → confirmar → JSON. La app importa su carpeta y sigue importando texto pegado y archivos .txt. |
 
 ## Errores conocidos
 
@@ -303,4 +350,4 @@ Incidencias: GitHub no tuvo Macs Apple Silicon disponibles varias horas; se prob
 
 ## Funcionalidades pendientes
 
-Fase 10 (revisión final, guía de instalación en los dos iPhone con AltStore, guía para compartir la carpeta y plan de pruebas manual con dos Apple ID). Importación desde webs y archivos. Las limitaciones indicadas arriba.
+Fase 10 (revisión final, guía de instalación en los dos iPhone con AltStore, guía para compartir la carpeta y plan de pruebas manual con dos Apple ID). Importación desde webs. Ejecutar en CI las pruebas y la compilación de la importación desde el generador de recetas. Las limitaciones indicadas arriba.

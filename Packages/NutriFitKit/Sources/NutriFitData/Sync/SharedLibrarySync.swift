@@ -15,6 +15,11 @@ public struct SyncReport: Sendable, Equatable {
     public var keptEdits: [String] = []
     /// Files in the folder that could not be read.
     public var unreadableFiles = 0
+    /// Recipe files in the folder that iCloud Drive has not downloaded to this
+    /// iPhone yet: their download was requested and they are read at a later sync.
+    public var pendingDownloads = 0
+    /// Recipe files found in the folder (to tell an empty folder from a sync problem).
+    public var filesInFolder = 0
 
     public init() {}
 }
@@ -41,8 +46,12 @@ public struct SharedLibrarySync {
 
     public func run() throws -> SyncReport {
         var report = SyncReport()
-        let (remote, unreadable) = try readFolder()
-        report.unreadableFiles = unreadable
+        let folderContents = try readFolder()
+        let remote = folderContents.recipes
+        let pending = folderContents.pending
+        report.unreadableFiles = folderContents.unreadable
+        report.pendingDownloads = pending.count
+        report.filesInFolder = folderContents.files
         let remoteByID = Dictionary(remote.map { ($0.id, $0) }, uniquingKeysWith: { a, b in a.version.compare(with: b.version) == .older ? b : a })
 
         let recipes = try context.fetchOrThrow(FetchDescriptor<Recipe>(), "read the recipes")
@@ -54,6 +63,9 @@ public struct SharedLibrarySync {
         // remote version is refreshed if the other iPhone changed it again).
         var local: [LocalSyncState] = []
         for recipe in recipes {
+            // Its file in the folder is still downloading: its version is unknown, so
+            // writing now could overwrite the other iPhone's changes. Next sync.
+            if pending.contains(recipe.id) { continue }
             if recipe.syncConflictJSON != nil {
                 if let theirs = remoteByID[recipe.id], let pending = recipe.syncConflict,
                    theirs.version.compare(with: pending.version) == .newer {
@@ -64,7 +76,7 @@ public struct SharedLibrarySync {
             }
             local.append(LocalSyncState(id: recipe.id, base: recipe.syncBase, changed: recipe.syncChanged))
         }
-        for tombstone in tombstones where recipesByID[tombstone.id] == nil {
+        for tombstone in tombstones where recipesByID[tombstone.id] == nil && !pending.contains(tombstone.id) {
             local.append(LocalSyncState(id: tombstone.id, base: tombstone.syncBase, changed: true, deleted: true))
         }
 
@@ -202,7 +214,11 @@ public struct SharedLibrarySync {
 
     // MARK: Files
 
-    private func readFolder() throws -> ([SharedRecipe], Int) {
+    /// The recipe files of the folder. Files iCloud Drive has not downloaded yet
+    /// (listed as ".recipe-….json.icloud", or not downloaded) are not read now —
+    /// reading them would block until the download ends — but their download is
+    /// requested and their IDs are returned in `pending`.
+    private func readFolder() throws -> (recipes: [SharedRecipe], unreadable: Int, pending: Set<UUID>, files: Int) {
         let names: [String]
         do {
             names = try FileManager.default.contentsOfDirectory(atPath: folder.path(percentEncoded: false))
@@ -211,8 +227,20 @@ public struct SharedLibrarySync {
         }
         var recipes: [SharedRecipe] = []
         var unreadable = 0
-        for name in names where SharedRecipe.id(fromFileName: name) != nil {
+        var pending = Set<UUID>()
+        var files = 0
+        for listedName in names {
+            let isPlaceholder = listedName.hasPrefix(".") && listedName.hasSuffix(".icloud")
+            let name = isPlaceholder ? String(listedName.dropFirst().dropLast(".icloud".count)) : listedName
+            guard let id = SharedRecipe.id(fromFileName: name) else { continue }
+            files += 1
             let url = folder.appending(path: name, directoryHint: .notDirectory)
+            let status = try? url.resourceValues(forKeys: [.ubiquitousItemDownloadingStatusKey]).ubiquitousItemDownloadingStatus
+            if isPlaceholder || status == .notDownloaded {
+                try? FileManager.default.startDownloadingUbiquitousItem(at: url)
+                pending.insert(id)
+                continue
+            }
             var coordinationError: NSError?
             var data: Data?
             NSFileCoordinator().coordinate(readingItemAt: url, options: [], error: &coordinationError) { readURL in
@@ -224,7 +252,7 @@ public struct SharedLibrarySync {
                 unreadable += 1
             }
         }
-        return (recipes, unreadable)
+        return (recipes, unreadable, pending, files)
     }
 
     private func write(_ recipe: SharedRecipe) throws {

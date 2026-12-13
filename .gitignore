@@ -16,3 +16,7 @@ Payload/
 # OS
 .DS_Store
 Thumbs.db
+
+# Recipe Builder: recipes created while testing, Python caches
+tools/recipe-builder/NutriFit Recipes/
+__pycache__/

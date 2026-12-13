@@ -47,6 +47,28 @@ public struct WaterStore {
         return entry
     }
 
+    /// Takes `milliliters` off the day's total (the − buttons), starting with the
+    /// latest records: a record is reduced, or deleted when it is used up. The
+    /// total never goes below zero. Returns how much was actually removed.
+    @discardableResult
+    public func remove(milliliters: Double, on day: DayKey) throws -> Double {
+        guard milliliters.isFinite, milliliters > 0 else {
+            throw NutriFitError.invalidInput(field: "Amount", reason: "Enter an amount greater than 0 ml.")
+        }
+        var remaining = milliliters
+        for entry in try entries(on: day).reversed() where remaining > 0 {
+            if entry.milliliters <= remaining {
+                remaining -= entry.milliliters
+                context.delete(entry)
+            } else {
+                entry.milliliters -= remaining
+                remaining = 0
+            }
+        }
+        try context.saveOrRollback("remove the water")
+        return milliliters - remaining
+    }
+
     public func update(_ entry: WaterEntry, milliliters: Double) throws {
         try ensureOwned(entry)
         entry.milliliters = try WaterRules.validatedAmount(milliliters)

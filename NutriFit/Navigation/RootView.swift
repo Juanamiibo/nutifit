@@ -14,6 +14,12 @@ struct RootView: View {
     @Environment(\.scenePhase) private var scenePhase
     @Query(sort: [SortDescriptor(\Profile.createdAt), SortDescriptor(\Profile.name)])
     private var profiles: [Profile]
+    /// Recipes created, edited or favourited here and not yet in the shared folder
+    /// (recipes waiting for a conflict decision are left out).
+    @Query(filter: #Predicate<Recipe> { $0.syncChanged == true && $0.syncConflictJSON == nil })
+    private var unsentRecipes: [Recipe]
+    /// Recipes deleted here whose deletion is not yet in the shared folder.
+    @Query private var unsentDeletions: [DeletedRecipe]
     @State private var selectedTab: AppTab = .home
 
     var body: some View {
@@ -36,6 +42,15 @@ struct RootView: View {
             if phase == .active {
                 library.sync(context: context)
             }
+        }
+        // Send recipe changes made on this iPhone right away (shortly after the
+        // last change, so several quick edits go in one sync). A sync that sends
+        // everything brings the count back to 0, so this does not loop.
+        .task(id: unsentRecipes.count + unsentDeletions.count) {
+            guard unsentRecipes.count + unsentDeletions.count > 0, library.isConfigured else { return }
+            try? await Task.sleep(for: .seconds(2))
+            guard !Task.isCancelled else { return }
+            library.sync(context: context)
         }
     }
 

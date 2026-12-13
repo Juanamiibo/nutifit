@@ -46,8 +46,18 @@ public struct RecipeStore {
 
     @discardableResult
     public func create(_ draft: RecipeDraft) throws -> Recipe {
+        try create(draft, id: UUID())
+    }
+
+    /// Creates a recipe with a given ID. Recipe Builder files keep their ID, so
+    /// the same file imported twice is recognised instead of duplicated.
+    @discardableResult
+    public func create(_ draft: RecipeDraft, id: UUID) throws -> Recipe {
         let valid = try draft.validated()
-        let recipe = Recipe()
+        if try recipe(id: id) != nil {
+            throw NutriFitError.invalidInput(field: "Recipe", reason: "It is already in the recipe library.")
+        }
+        let recipe = Recipe(id: id)
         context.insert(recipe)
         recipe.apply(valid)
         replaceIngredients(of: recipe, with: valid.ingredients)

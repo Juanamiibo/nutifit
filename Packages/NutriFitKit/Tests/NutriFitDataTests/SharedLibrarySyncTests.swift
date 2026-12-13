@@ -190,5 +190,44 @@ struct SharedLibrarySyncTests {
         #expect(try jorge.sync().imported == 2)
         #expect(try jorge.recipe("One")?.isFavorite == true)
     }
+
+    /// iCloud Drive lists a file it has not downloaded yet as ".name.icloud". Its
+    /// version is unknown, so a local edit must wait instead of overwriting it.
+    @Test func aFileStillDownloadingIsNotOverwritten() throws {
+        let (juan, jorge, folder) = try makePhones()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let recipe = try juan.recipes.create(RecipeDraft(title: "Lentejas", servings: 2))
+        try juan.sync()
+        try jorge.sync()
+
+        let name = SharedRecipe.fileName(for: recipe.id)
+        let file = folder.appending(path: name)
+        let placeholder = folder.appending(path: ".\(name).icloud")
+        try FileManager.default.moveItem(at: file, to: placeholder)
+        let copy = try #require(try jorge.recipe("Lentejas"))
+        try jorge.recipes.update(copy, with: RecipeDraft(title: "Lentejas", servings: 4))
+
+        let waiting = try jorge.sync()
+        #expect(waiting.pendingDownloads == 1)
+        #expect(waiting.filesInFolder == 1)
+        #expect(waiting.exported == 0, "Not written while the file is downloading")
+        #expect(!FileManager.default.fileExists(atPath: file.path(percentEncoded: false)))
+        #expect(try jorge.recipe("Lentejas")?.syncChanged == true, "The edit is kept for the next sync")
+
+        // Downloaded: the edit is sent and reaches the other iPhone.
+        try FileManager.default.moveItem(at: placeholder, to: file)
+        #expect(try jorge.sync().exported == 1)
+        #expect(try juan.sync().updated == 1)
+        #expect(try juan.recipe("Lentejas")?.servings == 4)
+    }
+
+    @Test func theReportCountsTheFilesInTheFolder() throws {
+        let (juan, _, folder) = try makePhones()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try juan.recipes.create(RecipeDraft(title: "One"))
+        try juan.recipes.create(RecipeDraft(title: "Two"))
+        #expect(try juan.sync().filesInFolder == 0, "Counted before writing")
+        #expect(try juan.sync().filesInFolder == 2)
+    }
 }
 #endif

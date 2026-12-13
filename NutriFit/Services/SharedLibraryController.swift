@@ -75,7 +75,13 @@ final class SharedLibraryController {
             lastError = nil
             return report
         } catch {
-            lastError = NutriFitError(error, operation: "sync the shared library").errorDescription
+            // Show the cause, not only "Could not sync", so a problem can be fixed.
+            let failure = NutriFitError(error, operation: "sync the shared library")
+            var message = [failure.errorDescription, failure.recoverySuggestion].compactMap { $0 }.joined(separator: " ")
+            if !accessing {
+                message += " NutriFit may have lost permission to the folder: tap Change Folder… and choose it again."
+            }
+            lastError = message
             return nil
         }
     }
@@ -100,13 +106,15 @@ final class SharedLibraryController {
 }
 
 extension SyncReport {
-    /// "2 new · 1 updated · 3 sent"
+    /// "2 new · 1 updated · 3 sent · 1 downloading"
     var summary: String {
         var parts: [String] = []
         if imported > 0 { parts.append("\(imported) new") }
         if updated > 0 { parts.append("\(updated) updated") }
         if exported > 0 { parts.append("\(exported) sent") }
         if deleted > 0 { parts.append("\(deleted) deleted") }
+        if pendingDownloads > 0 { parts.append("\(pendingDownloads) downloading from iCloud") }
+        if unreadableFiles > 0 { parts.append("\(unreadableFiles) unreadable") }
         return parts.isEmpty ? "Up to date" : parts.joined(separator: " · ")
     }
 }
