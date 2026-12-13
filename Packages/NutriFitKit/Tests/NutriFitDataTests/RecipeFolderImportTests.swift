@@ -59,7 +59,7 @@ struct RecipeFolderImportTests {
         #expect(items[0].imageData == Data([0xFF, 0xD8, 0xFF, 0x01]))
         #expect(!items[0].imageNotFound)
         #expect(items[1].imageData == nil && !items[1].imageNotFound, "Placeholder: no picture, nothing missing")
-        #expect(items[1].recipe?.missing == ["Nutrition"])
+        #expect(items[1].recipe?.missing == ["Nutrition (only partly known)"], "kcal unknown, the other three known")
         #expect(items[2].recipe == nil)
         #expect(items[2].problem != nil)
     }

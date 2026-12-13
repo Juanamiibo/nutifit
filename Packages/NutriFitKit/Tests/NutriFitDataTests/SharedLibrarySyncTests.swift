@@ -35,6 +35,13 @@ struct SharedLibrarySyncTests {
 
     private let chicken = FoodCatalog.food(id: "usda:171077")!
 
+    /// A sync that had nothing to do (the recipe files in the folder are only counted).
+    private func nothingToDo(_ report: SyncReport) -> Bool {
+        var empty = SyncReport()
+        empty.filesInFolder = report.filesInFolder
+        return report == empty
+    }
+
     private func makePhones() throws -> (Phone, Phone, URL) {
         let folder = try makeTemporaryDirectory()
         return (try Phone("juan-iphone", folder: folder), try Phone("jorge-iphone", folder: folder), folder)
@@ -64,8 +71,8 @@ struct SharedLibrarySyncTests {
         #expect(copy.syncChanged == false)
 
         // Syncing again changes nothing on either side.
-        #expect(try juan.sync() == SyncReport())
-        #expect(try jorge.sync() == SyncReport())
+        #expect(try nothingToDo(juan.sync()))
+        #expect(try nothingToDo(jorge.sync()))
     }
 
     @Test func personalDataIsNeverWrittenToTheFolder() throws {
@@ -142,7 +149,7 @@ struct SharedLibrarySyncTests {
         try SharedLibrarySync(context: juan.stack.context, folder: folder, deviceID: juan.deviceID).resolveConflict(mine, keepThisIPhone: false)
         #expect(mine.notes == "Theirs")
         #expect(mine.syncConflictJSON == nil)
-        #expect(try juan.sync() == SyncReport(), "Nothing left to share")
+        #expect(try nothingToDo(juan.sync()), "Nothing left to share")
     }
 
     @Test func deletionsReachTheOtherIPhone() throws {
@@ -155,7 +162,7 @@ struct SharedLibrarySyncTests {
         #expect(try juan.sync().exported == 1, "The deletion is written")
         #expect(try jorge.sync().deleted == 1)
         #expect(try jorge.recipe("Old recipe") == nil)
-        #expect(try juan.sync() == SyncReport(), "A deleted recipe does not come back")
+        #expect(try nothingToDo(juan.sync()), "A deleted recipe does not come back")
     }
 
     @Test func anEditWinsOverADeletionOnTheOtherIPhone() throws {
