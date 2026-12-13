@@ -12,9 +12,9 @@ Estados: ✅ completada (todos sus criterios verificados) · 🟡 implementada, 
 | 4 | Diario alimentario | ✅ Completada, versión básica (CI run 46934186076) |
 | 5 | Perfiles independientes (un perfil por iPhone) | ✅ Completada, versión básica (CI run 47816271622) |
 | 6 | Historial y visualización | ✅ Completada, versión básica (CI run 47816271622) |
-| 7 | Importación de recetas (texto pegado o .txt; carpeta del generador de recetas) | ✅ Texto pegado (CI run 47820548578) · 🟡 Archivos .txt y carpeta del generador: implementados y probados en Windows, falta CI |
+| 7 | Importación de recetas (texto pegado o .txt; carpeta del generador de recetas) | ✅ Completada, versión básica (CI run 49140708997) |
 | 8 | Agua y notificaciones | ✅ Completada, versión básica (CI run 47820548578) |
-| 9 | Biblioteca compartida (carpeta de iCloud Drive) y copias de seguridad | ✅ Completada, versión básica (CI run 47820548578); falta probarla con dos iPhone reales |
+| 9 | Biblioteca compartida (carpeta de iCloud Drive) y copias de seguridad | ✅ Completada, versión básica; corregida tras probarla (CI run 49140708997); falta comprobarla con dos iPhone reales |
 | 10 | Finalización y optimización | ⏳ |
 
 ---
@@ -245,8 +245,8 @@ Sustituye al plan anterior de importar archivos TXT, PDF o DOCX. Decisión del u
 |---|---|---|
 | Generador: estructurar texto (Cookidoo, Instagram, web en inglés, pie de foto, casos difíciles), lógica y 3 de la ventana real | Windows, Python 3.13 | ✅ 43/43 (incluye tres textos reales pegados por el usuario) |
 | `RecipeFileImporterTests` (archivos del programa de Python, tiempo total) y `RecipeTextImporterTests` (página de Cookidoo, .txt en tres codificaciones) | Windows (Swift 6.4.3) | ✅ 181/181 en `NutriFitCoreTests` |
-| `RecipeFolderImportTests`: leer carpeta con imágenes, subcarpeta `recipes`, importar con todos los campos, no duplicar al reimportar, duplicado por título, persistencia | CI, macOS | ⏳ pendiente de ejecutar |
-| Compilación de la app (pantallas nuevas) | CI | ⏳ pendiente |
+| `RecipeFolderImportTests`: leer carpeta con imágenes, subcarpeta `recipes`, importar con todos los campos, no duplicar al reimportar, duplicado por título, persistencia | CI, macOS | ✅ (CI run 49140708997) |
+| Compilación de la app (pantallas nuevas) | CI | ✅ |
 
 Limitaciones: la elección de carpeta o de archivo .txt es un diálogo del sistema y no tiene prueba de interfaz automática (se prueba en la capa de datos y en la lógica). Editar en el ordenador una receta ya importada no actualiza la de la app. El estructurado se ha probado con textos de ejemplo con la forma de Cookidoo, Instagram y webs; con textos reales puede necesitar ajustes. El generador de escritorio entiende más casos que el importador de texto de la app (tiempos por separado, hashtags, Thermomix, plataforma).
 
@@ -284,7 +284,7 @@ Limitaciones: la elección de carpeta o de archivo .txt es un diálogo del siste
 
 ---
 
-## Correcciones y cambios tras usar la Fase 9 (2026-12-13, pendiente de CI)
+## Correcciones y cambios tras usar la Fase 9 (2026-12-13, CI run 49140708997, `NutriFit-fase9.1.ipa`)
 
 Peticiones del usuario tras probar `NutriFit-fase9.ipa`:
 
@@ -301,8 +301,11 @@ Peticiones del usuario tras probar `NutriFit-fase9.ipa`:
 | Pruebas | Dónde | Resultado |
 |---|---|---|
 | `NutriFitCoreTests` | Windows | ✅ 181/181 |
-| `SharedLibrarySyncTests` (nuevas: archivo pendiente de descarga no se sobrescribe; recuento de archivos), `WaterAndRemindersDataTests` (nueva: quitar agua en pasos), `RecipeFolderImportTests` | CI, macOS | ⏳ |
-| `WaterUITests` (−100, +50, +100, −50) y compilación de la app | CI, simulador | ⏳ |
+| Paquete completo (`NutriFitCoreTests` + `NutriFitDataTests`; nuevas: archivo pendiente de descarga no se sobrescribe, recuento de archivos, quitar agua en pasos, importar carpeta del generador) | CI, macOS | ✅ 249/249 |
+| `NutriFitUITests` (incluye `WaterUITests` con −100, +50, +100, −50) | CI, simulador iOS | ✅ 12/12 |
+| Compilación Debug y Release, `.ipa` sin firmar | CI | ✅ sin avisos en el código del proyecto |
+
+Corrección durante la verificación: dos expectativas de las pruebas nuevas estaban mal planteadas (el informe de sincronización ahora cuenta los archivos de la carpeta; el ejemplo sin kcal tiene nutrición parcial). El código no cambió.
 
 Limitación: el selector de carpetas es un diálogo del sistema y no se prueba automáticamente; la corrección se basa en el comportamiento conocido de SwiftUI. Hay que comprobarlo en el iPhone.
 
@@ -350,4 +353,4 @@ Limitación: el selector de carpetas es un diálogo del sistema y no se prueba a
 
 ## Funcionalidades pendientes
 
-Fase 10 (revisión final, guía de instalación en los dos iPhone con AltStore, guía para compartir la carpeta y plan de pruebas manual con dos Apple ID). Importación desde webs. Ejecutar en CI las pruebas y la compilación de la importación desde el generador de recetas. Las limitaciones indicadas arriba.
+Fase 10 (revisión final, guía de instalación en los dos iPhone con AltStore, guía para compartir la carpeta y plan de pruebas manual con dos Apple ID). Importación desde webs. Probar en los dos iPhone la carpeta compartida corregida (0.9.1). Las limitaciones indicadas arriba.
