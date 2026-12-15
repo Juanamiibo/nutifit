@@ -53,7 +53,9 @@ final class PlanUITests: XCTestCase {
 
         // Bought: it moves to its own section.
         chicken.tap()
-        XCTAssertTrue(app.element(containing: "Got It (1)").waitForExistence(timeout: 5))
+        // (iOS shows list headers in capitals, also in their label.)
+        let gotIt = app.staticTexts.matching(NSPredicate(format: "label ==[c] %@", "Got It (1)")).firstMatch
+        XCTAssertTrue(gotIt.waitForExistence(timeout: 5))
 
         // Another week is empty.
         app.buttons["nextWeekButton"].tap()
