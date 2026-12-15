@@ -15,7 +15,7 @@ Estados: ✅ completada (todos sus criterios verificados) · 🟡 implementada, 
 | 7 | Importación de recetas (texto pegado o .txt; carpeta del generador de recetas) | ✅ Completada, versión básica (CI run 49140708997) |
 | 8 | Agua y notificaciones | ✅ Completada, versión básica (CI run 47820548578) |
 | 9 | Biblioteca compartida (carpeta de iCloud Drive) y copias de seguridad | ✅ Completada, versión básica; corregida tras probarla (CI run 49140708997); falta comprobarla con dos iPhone reales |
-| Extra | Plan semanal y lista de la compra | 🟡 Implementado, versión básica; falta CI |
+| Extra | Plan semanal y lista de la compra | ✅ Completado, versión básica (CI run 49653775682) |
 | 10 | Finalización y optimización | ⏳ |
 
 ---
@@ -312,7 +312,7 @@ Limitación: el selector de carpetas es un diálogo del sistema y no se prueba a
 
 ---
 
-## Plan semanal y lista de la compra (2026-12-15, pendiente de CI)
+## Plan semanal y lista de la compra (2026-12-15, CI run 49653775682, `NutriFit-fase10-plan.ipa`)
 
 Petición del usuario: planificar la semana y obtener la lista de ingredientes necesarios a partir del plan.
 
@@ -326,8 +326,8 @@ Petición del usuario: planificar la semana y obtener la lista de ingredientes n
 | Pruebas | Dónde | Resultado |
 |---|---|---|
 | `PlanWeekTests`, `ShoppingListTests` | Windows | ✅ 194/194 en `NutriFitCoreTests` |
-| `PlanDataTests` (plan, lista, marcas, privacidad, copia, persistencia) | CI, macOS | ⏳ |
-| `PlanUITests` (planificar dos veces → 400 g → comprado → otra semana vacía) | CI, simulador | ⏳ |
+| Paquete completo, incluido `PlanDataTests` (plan, lista, marcas, privacidad, copia, persistencia) | CI, macOS | ✅ 268/268 |
+| `NutriFitUITests`, incluido `PlanUITests` (planificar dos veces → 400 g → comprado → otra semana vacía) | CI, simulador | ✅ 13/13 |
 
 Limitaciones: no une sinónimos («Mayo» y «Mayonnaise», «Paprika» y «Paprika powder»), no agrupa por pasillos, no admite artículos añadidos a mano, y el plan no se apunta solo en el diario.
 
