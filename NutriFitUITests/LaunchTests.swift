@@ -16,7 +16,7 @@ final class LaunchTests: XCTestCase {
     }
 
     @MainActor
-    func testFirstLaunchCreatesProfileAndShowsTheFourTabs() {
+    func testFirstLaunchCreatesProfileAndShowsTheTabs() {
         let app = launchApp()
 
         let nameField = app.textFields["profileNameField"]
@@ -27,7 +27,7 @@ final class LaunchTests: XCTestCase {
 
         let tabBar = app.tabBars.firstMatch
         XCTAssertTrue(tabBar.waitForExistence(timeout: 10))
-        for tab in ["Home", "Recipes", "Diary", "Profile"] {
+        for tab in ["Home", "Recipes", "Plan", "Diary", "Profile"] {
             XCTAssertTrue(tabBar.buttons[tab].exists, "Missing tab \(tab)")
         }
 

@@ -16,6 +16,7 @@ public struct BackupService {
         let owner = profile.id
         let diary = try context.fetchOrThrow(FetchDescriptor<DiaryEntry>(predicate: #Predicate<DiaryEntry> { $0.profileID == owner }), "make the backup")
         let water = try context.fetchOrThrow(FetchDescriptor<WaterEntry>(predicate: #Predicate<WaterEntry> { $0.profileID == owner }), "make the backup")
+        let plan = try context.fetchOrThrow(FetchDescriptor<PlannedMeal>(predicate: #Predicate<PlannedMeal> { $0.profileID == owner }), "make the backup")
         let recipes = try RecipeStore(context: context).allRecipes()
         return NutriFitBackup(
             createdAt: date,
@@ -34,11 +35,15 @@ public struct BackupService {
                       source: $0.source, nutrients: $0.nutrients, status: $0.statusRaw, createdAt: $0.createdAt)
             },
             water: water.map { .init(id: $0.id, day: $0.dayValue, milliliters: $0.milliliters, loggedAt: $0.loggedAt) },
-            recipes: recipes.map(Self.snapshot)
+            recipes: recipes.map(Self.snapshot),
+            plan: plan.map {
+                .init(id: $0.id, day: $0.dayValue, meal: $0.mealTypeRaw, recipeID: $0.recipeID, recipeTitle: $0.recipeTitle,
+                      servings: $0.servings, createdAt: $0.createdAt)
+            }
         )
     }
 
-    /// Replaces this profile's private data (settings, diary, water) with the
+    /// Replaces this profile's private data (settings, diary, water, plan) with the
     /// backup's, and adds the backup's recipes that this iPhone does not have.
     /// Existing recipes are never overwritten.
     @discardableResult
@@ -77,6 +82,17 @@ public struct BackupService {
         for item in backup.water {
             guard let day = DayKey(rawValue: item.day) else { continue }
             context.insert(WaterEntry(id: item.id, profileID: owner, day: day, milliliters: item.milliliters, loggedAt: item.loggedAt))
+        }
+
+        if let plan = backup.plan {
+            for meal in try context.fetchOrThrow(FetchDescriptor<PlannedMeal>(predicate: #Predicate<PlannedMeal> { $0.profileID == owner }), "restore the backup") {
+                context.delete(meal)
+            }
+            for item in plan {
+                guard let day = DayKey(rawValue: item.day) else { continue }
+                context.insert(PlannedMeal(id: item.id, profileID: owner, day: day, mealType: MealType(rawValue: item.meal) ?? .dinner,
+                                           recipeID: item.recipeID, recipeTitle: item.recipeTitle, servings: item.servings, createdAt: item.createdAt))
+            }
         }
 
         let existing = Set(try RecipeStore(context: context).allRecipes().map(\.id))

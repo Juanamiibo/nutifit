@@ -122,7 +122,7 @@ struct SharingAndBackupSections: View {
         } header: {
             Text("Backup")
         } footer: {
-            Text("A file with your profile, goals, diary, water and the recipe library. Save it in a private iCloud Drive folder. Syncing is not a backup: a deletion is shared like any other change.")
+            Text("A file with your profile, goals, diary, water, meal plan and the recipe library. Save it in a private iCloud Drive folder. Syncing is not a backup: a deletion is shared like any other change.")
         }
         .fileExporter(
             isPresented: Binding(get: { exportDocument != nil }, set: { if !$0 { exportDocument = nil } }),
@@ -142,7 +142,7 @@ struct SharingAndBackupSections: View {
             Button("Restore", role: .destructive) { restore(backup) }
             Button("Cancel", role: .cancel) {}
         } message: { backup in
-            Text("Your diary, water and settings on this iPhone will be replaced by the backup from \(backup.createdAt.formatted(date: .abbreviated, time: .shortened)). Recipes in the backup that are not in your library are added; existing recipes are not changed.")
+            Text("Your diary, water, meal plan and settings on this iPhone will be replaced by the backup from \(backup.createdAt.formatted(date: .abbreviated, time: .shortened)). Recipes in the backup that are not in your library are added; existing recipes are not changed.")
         }
     }
 

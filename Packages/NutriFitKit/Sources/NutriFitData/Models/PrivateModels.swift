@@ -171,4 +171,72 @@ public final class WaterEntry {
         DayKey(rawValue: dayValue)
     }
 }
+
+/// A recipe planned for a meal of a day. The plan is private, like the diary;
+/// the recipe is in the library and is looked up by ID.
+@Model
+public final class PlannedMeal {
+    public var id: UUID = UUID()
+    public var profileID: UUID = UUID()
+    /// `DayKey.rawValue`.
+    public var dayValue: Int = 0
+    /// `MealType.rawValue`.
+    public var mealTypeRaw: String = MealType.dinner.rawValue
+    public var recipeID: UUID = UUID()
+    /// Title when it was planned, shown if the recipe is deleted later.
+    public var recipeTitle: String = ""
+    /// Servings to cook; 0 = leftovers (see `PlanRules`).
+    public var servings: Int = 1
+    public var createdAt: Date = Date()
+
+    public init(
+        id: UUID = UUID(), profileID: UUID, day: DayKey, mealType: MealType,
+        recipeID: UUID, recipeTitle: String, servings: Int, createdAt: Date = Date()
+    ) {
+        self.id = id
+        self.profileID = profileID
+        self.dayValue = day.rawValue
+        self.mealTypeRaw = mealType.rawValue
+        self.recipeID = recipeID
+        self.recipeTitle = recipeTitle
+        self.servings = servings
+        self.createdAt = createdAt
+    }
+
+    public var day: DayKey? {
+        DayKey(rawValue: dayValue)
+    }
+
+    public var mealType: MealType {
+        MealType(rawValue: mealTypeRaw) ?? .dinner
+    }
+}
+
+/// An item of a week's shopping list ticked as bought. The list itself is never
+/// stored: it is always calculated from the plan.
+@Model
+public final class ShoppingCheck {
+    public var id: UUID = UUID()
+    public var profileID: UUID = UUID()
+    /// `PlanWeek.start.rawValue`.
+    public var weekValue: Int = 0
+    /// `ShoppingItem.key`.
+    public var itemKey: String = ""
+    /// Amount when it was ticked: if the plan changes it, the item is to buy again.
+    public var amountText: String = ""
+
+    public init(profileID: UUID, week: PlanWeek, item: ShoppingItem) {
+        self.profileID = profileID
+        self.weekValue = week.start.rawValue
+        self.itemKey = item.key
+        self.amountText = item.amountText
+    }
+}
+
+extension Sequence where Element == ShoppingCheck {
+    /// Whether `item` is ticked, with the amount it has now.
+    public func covers(_ item: ShoppingItem) -> Bool {
+        contains { $0.itemKey == item.key && $0.amountText == item.amountText }
+    }
+}
 #endif

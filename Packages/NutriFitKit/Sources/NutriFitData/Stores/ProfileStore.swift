@@ -91,7 +91,7 @@ public struct ProfileStore {
         try context.saveOrRollback("save the notification settings")
     }
 
-    /// Deletes the profile together with all of its personal data (diary and water).
+    /// Deletes the profile together with all of its personal data (diary, water and plan).
     /// Shared library recipes are not affected.
     public func delete(_ profile: Profile) throws {
         try ensureExists(profile)
@@ -104,6 +104,20 @@ public struct ProfileStore {
             FetchDescriptor<WaterEntry>(predicate: #Predicate<WaterEntry> { $0.profileID == ownerID }),
             "delete the profile"
         )
+        let plan = try context.fetchOrThrow(
+            FetchDescriptor<PlannedMeal>(predicate: #Predicate<PlannedMeal> { $0.profileID == ownerID }),
+            "delete the profile"
+        )
+        let checks = try context.fetchOrThrow(
+            FetchDescriptor<ShoppingCheck>(predicate: #Predicate<ShoppingCheck> { $0.profileID == ownerID }),
+            "delete the profile"
+        )
+        for meal in plan {
+            context.delete(meal)
+        }
+        for check in checks {
+            context.delete(check)
+        }
         for entry in diary {
             context.delete(entry)
         }

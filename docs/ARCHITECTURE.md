@@ -102,7 +102,7 @@ Un único `ModelContainer` con **dos archivos SQLite**:
 | Archivo | Modelos | ¿Se comparte? |
 |---|---|---|
 | `Library.store` | `Recipe` (y en Fase 2/3: ingredientes, etc.) | Sí, con la otra cuenta, mediante la carpeta compartida (Fase 9) |
-| `Private.store` | `Profile`, `DiaryEntry`, `WaterEntry` (y después objetivos, preferencias, notificaciones) | **Nunca** |
+| `Private.store` | `Profile`, `DiaryEntry`, `WaterEntry`, `PlannedMeal`, `ShoppingCheck` (y después objetivos, preferencias, notificaciones) | **Nunca** |
 
 Están en `Application Support/NutriFit/` dentro de la app. Nota verificada en CI: SwiftData crea las *tablas* de todos los modelos en ambos archivos, pero las *filas* solo se guardan en el archivo de su configuración; una prueba lo comprueba contando filas con SQLite. La sincronización automática de SwiftData con CloudKit está **desactivada explícitamente** (`cloudKitDatabase: .none`) para que nunca se suba nada sin un diseño deliberado.
 

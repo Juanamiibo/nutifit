@@ -9,7 +9,7 @@ import SwiftData
 /// | Store           | Models                          | Shared with the other account |
 /// |-----------------|---------------------------------|-------------------------------|
 /// | `Library.store` | `Recipe`, `RecipeIngredient`, `DeletedRecipe` | Yes, via the shared folder |
-/// | `Private.store` | `Profile`, `DiaryEntry`, `WaterEntry` | Never                   |
+/// | `Private.store` | `Profile`, `DiaryEntry`, `WaterEntry`, `PlannedMeal`, `ShoppingCheck` | Never |
 ///
 /// Keeping them in separate files means the sharing and backup mechanisms added
 /// later can work on the library without ever touching personal data.
@@ -30,7 +30,7 @@ public enum PersistenceController {
     }
 
     public static var privateModels: [any PersistentModel.Type] {
-        [Profile.self, DiaryEntry.self, WaterEntry.self]
+        [Profile.self, DiaryEntry.self, WaterEntry.self, PlannedMeal.self, ShoppingCheck.self]
     }
 
     /// Creates the container. Throws instead of crashing so the app can show the

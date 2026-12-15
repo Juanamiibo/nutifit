@@ -53,6 +53,8 @@ class IngredientParserTests(unittest.TestCase):
         self.check("2 huevos", 2, None, "huevos")
         self.check("3 Cucharadas de aceite de oliva", 3, "tbsp", "aceite de oliva")
         self.check("2 dientes de ajo", 2, "clove", "ajo")
+        self.check("1cda de mostaza", 1, "tbsp", "mostaza")
+        self.check("2 cdtas de comino", 2, "tsp", "comino")
 
     def test_unparsed_text_is_kept(self):
         self.check("sal al gusto", None, None, "sal al gusto")

@@ -70,20 +70,43 @@ public struct NutriFitBackup: Codable, Sendable, Equatable {
         }
     }
 
+    public struct PlanItem: Codable, Sendable, Equatable {
+        public var id: UUID
+        public var day: Int
+        public var meal: String
+        public var recipeID: UUID
+        public var recipeTitle: String
+        public var servings: Int
+        public var createdAt: Date
+
+        public init(id: UUID, day: Int, meal: String, recipeID: UUID, recipeTitle: String, servings: Int, createdAt: Date) {
+            self.id = id
+            self.day = day
+            self.meal = meal
+            self.recipeID = recipeID
+            self.recipeTitle = recipeTitle
+            self.servings = servings
+            self.createdAt = createdAt
+        }
+    }
+
     public var format: Int
     public var createdAt: Date
     public var profile: ProfileData
     public var diary: [DiaryItem]
     public var water: [WaterItem]
     public var recipes: [SharedRecipe]
+    /// Nil in backups made before the meal plan existed.
+    public var plan: [PlanItem]?
 
-    public init(createdAt: Date, profile: ProfileData, diary: [DiaryItem], water: [WaterItem], recipes: [SharedRecipe]) {
+    public init(createdAt: Date, profile: ProfileData, diary: [DiaryItem], water: [WaterItem], recipes: [SharedRecipe], plan: [PlanItem]? = nil) {
         self.format = NutriFitBackup.formatVersion
         self.createdAt = createdAt
         self.profile = profile
         self.diary = diary
         self.water = water
         self.recipes = recipes
+        self.plan = plan
     }
 
     public func encoded() throws -> Data {

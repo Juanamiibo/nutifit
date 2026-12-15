@@ -1,6 +1,6 @@
 # NutriFit: progreso del desarrollo
 
-Última actualización: 2026-12-13
+Última actualización: 2026-12-15
 
 Estados: ✅ completada (todos sus criterios verificados) · 🟡 implementada, verificación pendiente · ⏳ no iniciada
 
@@ -15,6 +15,7 @@ Estados: ✅ completada (todos sus criterios verificados) · 🟡 implementada, 
 | 7 | Importación de recetas (texto pegado o .txt; carpeta del generador de recetas) | ✅ Completada, versión básica (CI run 49140708997) |
 | 8 | Agua y notificaciones | ✅ Completada, versión básica (CI run 47820548578) |
 | 9 | Biblioteca compartida (carpeta de iCloud Drive) y copias de seguridad | ✅ Completada, versión básica; corregida tras probarla (CI run 49140708997); falta comprobarla con dos iPhone reales |
+| Extra | Plan semanal y lista de la compra | 🟡 Implementado, versión básica; falta CI |
 | 10 | Finalización y optimización | ⏳ |
 
 ---
@@ -308,6 +309,27 @@ Peticiones del usuario tras probar `NutriFit-fase9.ipa`:
 Corrección durante la verificación: dos expectativas de las pruebas nuevas estaban mal planteadas (el informe de sincronización ahora cuenta los archivos de la carpeta; el ejemplo sin kcal tiene nutrición parcial). El código no cambió.
 
 Limitación: el selector de carpetas es un diálogo del sistema y no se prueba automáticamente; la corrección se basa en el comportamiento conocido de SwiftUI. Hay que comprobarlo en el iPhone.
+
+---
+
+## Plan semanal y lista de la compra (2026-12-15, pendiente de CI)
+
+Petición del usuario: planificar la semana y obtener la lista de ingredientes necesarios a partir del plan.
+
+- Pestaña nueva **Plan**, con **Week** y **Shopping List**, y navegación entre semanas (de lunes a domingo).
+- **Week**: en cada día, recetas de la biblioteca con su comida y las **raciones que se van a cocinar** (por defecto, las de la receta). **0 raciones = sobras**: sale en el plan, pero no suma a la compra. Se puede cambiar de día, comida y raciones, o quitar.
+- **Shopping List**: se calcula siempre desde el plan y las recetas actuales (nunca se guarda). Escala por raciones y junta el mismo ingrediente de varias recetas (singular/plural, acentos, «yogurt/yoghurt», sin las notas de preparación). Solo suma unidades exactas (g+kg, ml+l, cucharadita+cucharada); lo demás se muestra junto («200 g + 1 cup»). Las recetas borradas o sin ingredientes se avisan. Al tocar un ingrediente pasa a «Got It»; si el plan cambia su cantidad, vuelve a «To Buy». Se puede compartir como texto.
+- Privado de cada iPhone (no va a la carpeta compartida); incluido en la copia de seguridad (campo opcional: las copias antiguas siguen valiendo y no tocan el plan).
+- Modelos nuevos `PlannedMeal` y `ShoppingCheck` en `Private.store` (cambio aditivo).
+- El analizador de ingredientes (app y generador) reconoce `cda`, `cdas`, `cdta`, `cdtas`, `cdita` y `cditas`.
+
+| Pruebas | Dónde | Resultado |
+|---|---|---|
+| `PlanWeekTests`, `ShoppingListTests` | Windows | ✅ 194/194 en `NutriFitCoreTests` |
+| `PlanDataTests` (plan, lista, marcas, privacidad, copia, persistencia) | CI, macOS | ⏳ |
+| `PlanUITests` (planificar dos veces → 400 g → comprado → otra semana vacía) | CI, simulador | ⏳ |
+
+Limitaciones: no une sinónimos («Mayo» y «Mayonnaise», «Paprika» y «Paprika powder»), no agrupa por pasillos, no admite artículos añadidos a mano, y el plan no se apunta solo en el diario.
 
 ---
 
